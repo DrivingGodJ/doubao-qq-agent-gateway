@@ -79,6 +79,7 @@ Type: files; Name: "{autoprograms}\{#ProductName} 演示.lnk"
 Type: files; Name: "{app}\gateway\scripts\demo-server.mjs"
 
 [Run]
+Filename: "{app}\DoubaoQQGateway.exe"; Parameters: "--cleanup-qq-dumps"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated
 Filename: "{win}\explorer.exe"; Parameters: """{app}\DoubaoQQGateway.exe"""; WorkingDir: "{app}"; Description: "启动 Doubao QQ Gateway"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -132,7 +133,7 @@ begin
     exit;
   end;
   if ExitCode = 10 then exit;
-  if (ExitCode < 32) or (ExitCode > 47) then begin
+  if (ExitCode < 32) or (ExitCode > 543) then begin
     MsgBox('卸载选项窗口意外退出。请修复安装后再试。', mbError, MB_OK);
     exit;
   end;

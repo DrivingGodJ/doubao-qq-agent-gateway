@@ -16,10 +16,11 @@ node --version
 npm.cmd ci
 npm.cmd test
 npm.cmd run audit:public
+dotnet run --project test/windows-cleanup -c Release
 dotnet build modules/windows-app/DoubaoQQGateway.csproj -c Release
 ```
 
-验收时确认命令退出码为 0。私有人格样本缺失时允许对应测试跳过。优先排查 `test/doubao-acp.test.js`、`test/doubao-container.test.js` 和 `test/doubao-remote-mcp.test.js`。它们使用本地模拟服务。
+验收时确认命令退出码为 0。私有人格样本缺失时允许对应测试跳过。优先排查 `test/doubao-acp.test.js`、`test/doubao-container.test.js` 和 `test/doubao-remote-mcp.test.js`。它们使用本地模拟服务。`test/docker-cleanup.test.js` 模拟两种 Docker 环境。Windows 专项测试遍历 512 种勾选组合，只在临时目录中用合成文件验证转储清理。
 
 从上方安装包工作流选择与目标提交一致的成功运行，下载 `windows-installer`，解压后应有 `dist` 和 `docs`。也可用以下命令获取最近一次成功构建，按输出记录该次提交。
 
@@ -86,9 +87,19 @@ Get-NetTCPConnection -State Listen -LocalPort 13000,13001,15099,16081,13789,1379
 | 扩展 | 导入无副作用的测试 Skill 和 MCP，仅分配给一个测试会话。停用后下一轮不再注入。CLI 自带或自行发现的工具单独记录，不视为网关授权。 |
 | 恢复 | 仅用临时测试会话。移除后再添加应续接旧绑定。把测试目录改名保存，验证目录和模板自动补建。原文件内容不自动还原。另建会话保留文件和待处理消息。重置会尝试删除已核验的历史，勿对真实会话测试。 |
 | 退出 | 关闭窗口缩到托盘。勾选保留 WSL 后从托盘退出，只停本版容器。未勾选时也停止 `DoubaoSnowLuma`。两种模式都要确认原网关在线和登录不变。 |
-| 升级 | 再次启动或覆盖安装后核对配置、工作区和登录卷。重复点击安装轻量引擎应复用已有实例。卸载默认保留发行版，不清理共享 WSL 崩溃文件。未获数据清除授权时，不测试卸载中的清除选项。 |
+| 升级 | 再次启动或覆盖安装后核对配置、工作区和登录卷。记录 `wsl.exe --list --verbose` 和卷名，再次安装轻量引擎应复用原 `DoubaoSnowLuma` 和卷。同名异目录或无注册的非空目录必须报错并保留磁盘。 |
 
 不要在自动验收中控制家居、写入真实日历或发布空间动态。故障时先看 `runtime\logs`，再按层排查 `modules/windows-app/GatewayRuntime*.cs`、`src/server.js`、`src/doubao/client.js` 和 `modules/doubao-agent/bridge.mjs`。Docker 校验位于 `src/qq/doubao-container.js`。
+
+### 卸载与崩溃转储
+
+在日用机只预览和取消。下面涉及实际删除的检查应使用可还原的 Windows 测试机和合成数据。确认系统 WSL 卸载前先保存快照，并关闭依赖 WSL 的程序。
+
+- 「只卸载程序」应取消全部可选项。静默卸载也只移除程序与自启项。保留凭据、网关工作区、登录卷、CLI 和实例时，重装应能复用它们。
+- 打开向导时按当前用户注册表和常见安装路径检查 `WorkBuddySnowLuma`、其他发行版及 Docker Desktop 等。无法覆盖其他用户或自定义安装。实例停止时不为扫描主动启动。选择单项清理后才按需启动本版实例并重新核对 Docker。
+- 依次测试只删容器、容器加卷、容器加镜像。检查取消勾选时之前的选择能恢复。删卷会丢失 QQ 登录，单删镜像保留卷。其他容器仍引用镜像或卷时拦截对应单项清理。虚拟磁盘大小可能不会立即缩小。
+- 删除 `DoubaoSnowLuma` 会注销该实例并删除里面所有数据，包括自行放进去的文件。检查其二次确认并取消，确认不影响 WB。另选「同时卸载系统 WSL」会请求管理员授权，可能令 WB、Docker Desktop 和其他发行版停用。它不逐个注销其他发行版，也不移除独立安装的 Docker Desktop。
+- 安装、正常启动应用和启动引擎时自动清理临时目录 `wsl-crashes` 中符合 `wsl-crash-数字-数字-_opt_QQ_qq-数字.dmp` 的文件。该名称无法区分 WB 与豆包 QQ。卸载可单独勾选，打开向导只统计数量和字节。测试前如要保留诊断文件，请先备份到别处。其他进程、子目录、链接和非匹配文件应保留。
 
 ## 5. 回传结果
 

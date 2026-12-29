@@ -17,6 +17,12 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (arguments is ["--cleanup-qq-dumps"])
+        {
+            WslEngineSetup.CleanupQqCrashDumps();
+            Exit();
+            return;
+        }
         if (arguments.FirstOrDefault() is InstallerIntegration.ChooseOptions)
         {
             window = new UninstallWindow();
@@ -58,6 +64,7 @@ public partial class App : Application
             return;
         }
         var main = new MainWindow();
+        _ = Task.Run(() => WslEngineSetup.CleanupQqCrashDumps());
         window = main;
         maintenanceEvent = InstallerIntegration.CreateStopEvent();
         maintenanceWait = ThreadPool.RegisterWaitForSingleObject(maintenanceEvent, (_, _) =>

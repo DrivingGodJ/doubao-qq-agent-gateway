@@ -39,3 +39,16 @@ jobs:
             dist/SHA256SUMS.txt
             docs/WINDOWS_HANDOFF.zh-CN.md
           if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: verified
+      - name: Verify downloaded installer and handoff
+        shell: pwsh
+        run: |
+          $exe = Get-Item verified/dist/*-win-x64-setup.exe
+          $sha = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash
+          $recorded = ((Get-Content verified/dist/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
+          if ($sha -ne $recorded -or $sha -ne (Get-FileHash dist/*-win-x64-setup.exe).Hash) { throw 'Installer checksum mismatch' }
+          if ((Get-FileHash verified/docs/WINDOWS_HANDOFF.zh-CN.md).Hash -ne (Get-FileHash docs/WINDOWS_HANDOFF.zh-CN.md).Hash) { throw 'Handoff mismatch' }
+          "Verified installer SHA256 $sha"

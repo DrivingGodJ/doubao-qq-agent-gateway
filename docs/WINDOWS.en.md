@@ -26,4 +26,10 @@ With Inno Setup 6 installed, use `pwsh -File modules/windows-app/Build-Installer
 3. Sign in to QQ in this edition’s container and verify OneBot connectivity and callbacks before adding conversations. The Hub uses `13789`, the optional LAN panel uses `13790`, the authenticated callback uses `13791` and OneBot HTTP uses `13000`.
 4. On quit, the keep-engine setting determines whether the app stops only the container or also stops its WSL instance.
 
-The app stores data in `%LOCALAPPDATA%\Doubao QQ Gateway` and protects desktop credentials with the current user's DPAPI. The `doubao-qq-snowluma` container uses the named volumes `doubao-qq-snowluma-data`, `doubao-qq-snowluma-config` and `doubao-qq-snowluma-home`. Review cleanup options before uninstalling. Unregistering the distribution deletes its virtual disk and all its volumes.
+The app stores data in `%LOCALAPPDATA%\Doubao QQ Gateway` and protects desktop credentials with the current user's DPAPI. The `doubao-qq-snowluma` container uses the named volumes `doubao-qq-snowluma-data`, `doubao-qq-snowluma-config` and `doubao-qq-snowluma-home`. Reinstalling reuses a matching registered distribution. A mismatched path or an unregistered nonempty directory stops setup. WB keeps its own `WorkBuddySnowLuma` distribution.
+
+## Uninstall and cleanup
+
+The wizard checks other distributions, common WSL applications and container references. You can remove just the program or select the container, QQ volumes, unused image, workspaces, credentials and private dependencies separately. Removing volumes or the image also removes the container. Keep the volumes to retain local QQ data.
+
+Removing `DoubaoSnowLuma` deletes the entire virtual disk including Docker and every file. Removing system WSL can disable other applications. Both options start unchecked and require confirmation. Setup, app startup and engine startup clean QQ crash dumps matching the specific WSL filename pattern in temporary storage. These dumps can come from either edition. Uninstall provides a separate option for them.

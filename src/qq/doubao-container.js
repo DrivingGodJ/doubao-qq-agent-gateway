@@ -18,8 +18,12 @@ const windows = {
 };
 const destinations = ["/app/data", "/app/.config", "/app/.local/share"];
 
+export function doubaoContainerSpec(dockerContext) {
+  return parseWslDockerContext(dockerContext) ? windows : mac;
+}
+
 export async function inspectDoubaoContainer({ dockerPath, dockerContext, container }, run = docker) {
-  const spec = parseWslDockerContext(dockerContext) ? windows : mac;
+  const spec = doubaoContainerSpec(dockerContext);
   if (container !== spec.name) throw new Error("拒绝访问其他版本的 QQ 容器");
   const format = `{{index .Config.Labels "${spec.label}"}}:{{.State.Running}}|{{range .Mounts}}{{.Type}}:{{.Name}}:{{.Destination}}|{{end}}`;
   const { command, args, options } = buildDockerExecInvocation({

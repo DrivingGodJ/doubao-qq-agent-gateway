@@ -35,7 +35,7 @@ internal static class NodeSetup
         using var staging = new InstallerStaging(GatewayRuntime.RuntimeDirectory, log);
         var path = Path.Combine(staging.DirectoryPath, Installer);
         await InstallerSources.DownloadAsync(path, Sha256,
-        [
+        (InstallerSource[])[
             new("Node.js 官方源", $"https://nodejs.org/dist/{Release}/{Installer}"),
             new("npmmirror 国内镜像", $"https://cdn.npmmirror.com/binaries/node/{Release}/{Installer}")
         ], progress, log, TimeSpan.FromMinutes(4));

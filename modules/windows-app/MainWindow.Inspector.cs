@@ -549,7 +549,7 @@ public sealed partial class MainWindow
         if (chosenId.Length > 0 && !sources.Any(x => x.Value == chosenId))
             sources.Add(new Choice(chosenId, editingSubscription.Text("sourceGroupName", chosenId)));
         var source = Picker("通知来源", sources, chosenId);
-        var intake = Picker("消息范围", [new("ADMIN_ONLY", "群管触发（附带上下文）"), new("ALL", "全部消息")],
+        var intake = Picker("消息范围", (Choice[])[new("ADMIN_ONLY", "群管触发（附带上下文）"), new("ALL", "全部消息")],
             editingSubscription.Text("intakeMode", "ADMIN_ONLY"));
         var delay = new NumberBox { Header = "最后消息后等待（分钟）", SmallChange = 0.1, Minimum = 0.1, Maximum = 1440 };
         delay.Value = double.TryParse(editingSubscription.Text("collectionDelayMinutes"), System.Globalization.CultureInfo.InvariantCulture, out var currentDelay) ? currentDelay : 10;

@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         var page = Page("扩展管理");
         var status = Muted("正在读取扩展…");
         var content = new StackPanel { Spacing = 12 };
-        var tabs = Picker("管理方式", [new("skill", "Skills"), new("mcp", "MCP"), new("target", "按会话")],
+        var tabs = Picker("管理方式", (Choice[])[new("skill", "Skills"), new("mcp", "MCP"), new("target", "按会话")],
             focus is null ? "skill" : "target");
         JsonNode? library = null;
         string? selected = focus;
@@ -109,8 +109,8 @@ public sealed partial class MainWindow
                 var revision = item.Text("revision");
                 var box = new StackPanel { Spacing = 8 };
                 var enabled = SettingToggle("全局启用", item.On("enabled"));
-                var approval = Picker("使用权限", [new("owner", "仅 OWNER 批准"), new("everyone", "所有人可用")], item.Text("approval"));
-                var range = Picker("会话范围", [new("all", "全部会话"), new("include", "仅指定会话"), new("exclude", "屏蔽指定会话")], item.Text("scope"));
+                var approval = Picker("使用权限", (Choice[])[new("owner", "仅 OWNER 批准"), new("everyone", "所有人可用")], item.Text("approval"));
+                var range = Picker("会话范围", (Choice[])[new("all", "全部会话"), new("include", "仅指定会话"), new("exclude", "屏蔽指定会话")], item.Text("scope"));
                 var checks = new StackPanel { Spacing = 4, Visibility = Selected(range) == "all" ? Visibility.Collapsed : Visibility.Visible };
                 var ids = item.Get("targets").Items().Select(t => t.ToString()).ToHashSet();
                 foreach (var t in targets)

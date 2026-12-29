@@ -33,4 +33,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - if: runner.os == 'Windows'
+        run: dotnet run --project test/windows-cleanup -c Release
+      - if: runner.os == 'Windows'
         run: dotnet build modules/windows-app/DoubaoQQGateway.csproj -c Release

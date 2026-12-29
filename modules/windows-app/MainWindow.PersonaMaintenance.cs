@@ -279,7 +279,7 @@ public sealed partial class MainWindow
             Button("打开数据目录", () => { TryOpenFolder(DesktopSettings.DataDirectory, status); return Task.CompletedTask; })));
         page.Children.Add(Heading("彻底卸载与空间回收"));
         var uninstaller = InstallerIntegration.Uninstaller;
-        page.Children.Add(Muted("如果你以后不再使用本软件，强烈建议使用内置彻底卸载向导：除删除程序与运行数据外，还可一并移除专用的 DoubaoSnowLuma 轻量虚拟系统并回收磁盘空间。"));
+        page.Children.Add(Muted("向导会检查其他 WSL 发行版和容器。可仅卸载程序，或分别清理容器、卷、镜像、专用实例和系统 WSL。"));
         var uninstallButton = ActionButton("打开彻底卸载向导…", status, () =>
         {
             if (uninstaller is null) return Task.FromResult("当前为免安装运行方式，请从安装包安装后使用彻底卸载向导。");
