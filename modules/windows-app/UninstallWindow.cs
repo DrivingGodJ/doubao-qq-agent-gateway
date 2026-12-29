@@ -10,7 +10,6 @@ internal sealed class UninstallWindow : Window
     private readonly CheckBox removeCredentials = new() { Content = "桌面设置与加密凭据" };
     private readonly CheckBox removeSdk = new() { Content = "网关专用 豆包 CLI、图像组件和 Python" };
     private readonly CheckBox removeWslEngine = new() { Content = $"删除本应用专用虚拟系统（{DesktopSettings.WslDistro}）" };
-    private readonly CheckBox removeWindowsWsl = new() { Content = "卸载 Windows 的 WSL 组件本身" };
     private readonly TextBlock appSize = Text("正在扫描…"), dataSize = Text(""), credentialsSize = Text(""), sdkSize = Text(""), wslEngineSize = Text("");
     private readonly TextBlock total = MutedText("正在扫描本地空间…"), scanStatus = MutedText("");
     private readonly Button next = new() { Content = "继续卸载", IsEnabled = false, MinWidth = 105 };
@@ -42,24 +41,13 @@ internal sealed class UninstallWindow : Window
 
         var options = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 4, 4) };
 
-        // Section 1: WSL 轻量虚拟系统与 Windows WSL
-        options.Children.Add(SectionHeading("WSL 轻量虚拟系统与 Windows WSL"));
+        options.Children.Add(SectionHeading("本版 WSL 轻量引擎"));
         removeWslEngine.IsEnabled = hasWslEngine;
-        removeWslEngine.IsChecked = hasWslEngine;
-        removeWindowsWsl.IsEnabled = WslEngineSetup.HasSystemWsl();
-        var windowsWslWarning = new InfoBar
-        {
-            Severity = InfoBarSeverity.Warning,
-            IsClosable = false,
-            Title = "将卸载整个 Windows 系统的 WSL 组件",
-            Message = "如果本机还有其他 WSL 发行版（如 Ubuntu）或开发工具依赖 WSL，请勿勾选此项。"
-        };
+        removeWslEngine.IsChecked = false;
         options.Children.Add(SectionCard(
             SectionRow(removeWslEngine,
-                $"一次性注销 {DesktopSettings.WslDistro} 并删除其虚拟磁盘、镜像、容器与 QQ 登录数据，不影响你的其他 WSL 发行版。若只是重装并想保留 QQ 登录状态，取消勾选即可。",
-                wslEngineSize),
-            SectionRow(removeWindowsWsl, "卸载系统级「适用于 Linux 的 Windows 子系统（WSL）」组件。"),
-            windowsWslWarning));
+                $"勾选后会注销 {DesktopSettings.WslDistro} 并删除其磁盘、容器、数据卷和 QQ 登录状态。系统 WSL 组件与其他发行版保留。",
+                wslEngineSize)));
 
         // Section 2: 其他要移除的项目
         options.Children.Add(SectionHeading("其他要移除的项目"));
@@ -109,48 +97,13 @@ internal sealed class UninstallWindow : Window
         Grid.SetRow(bottomBar, 2);
         page.Children.Add(bottomBar);
 
-        foreach (var item in new[] { removeData, removeCredentials, removeSdk })
+        foreach (var item in new[] { removeData, removeCredentials, removeSdk, removeWslEngine })
         {
             item.Checked += (_, _) => UpdateTotal();
             item.Unchecked += (_, _) => UpdateTotal();
         }
-        ConfigureWslChoices(windowsWslWarning);
         page.Loaded += async (_, _) => await ScanAsync();
         DesktopPageChrome.SetContent(this, page, 660, 760);
-    }
-
-    private void ConfigureWslChoices(InfoBar windowsWslWarning)
-    {
-        bool manualWslEngine = hasWslEngine;
-        bool syncing = false;
-
-        void SyncChoices()
-        {
-            syncing = true;
-            try
-            {
-                bool systemWslSelected = removeWindowsWsl.IsChecked == true;
-                windowsWslWarning.IsOpen = systemWslSelected;
-                if (hasWslEngine)
-                {
-                    removeWslEngine.IsEnabled = !systemWslSelected;
-                    removeWslEngine.IsChecked = systemWslSelected || manualWslEngine;
-                }
-            }
-            finally { syncing = false; }
-            UpdateTotal();
-        }
-
-        removeWslEngine.Checked += (_, _) =>
-        {
-            if (!syncing && removeWslEngine.IsEnabled) { manualWslEngine = true; UpdateTotal(); }
-        };
-        removeWslEngine.Unchecked += (_, _) =>
-        {
-            if (!syncing && removeWslEngine.IsEnabled) { manualWslEngine = false; UpdateTotal(); }
-        };
-        removeWindowsWsl.Checked += (_, _) => { if (!syncing) SyncChoices(); };
-        removeWindowsWsl.Unchecked += (_, _) => { if (!syncing) SyncChoices(); };
     }
 
     private async Task ScanAsync()
@@ -196,8 +149,7 @@ internal sealed class UninstallWindow : Window
         if (removeCredentials.IsChecked == true) selection |= UninstallComponents.DesktopCredentials;
         if (removeSdk.IsChecked == true) selection |= UninstallComponents.PrivateSdk;
         if (removeWslEngine.IsChecked == true) selection |= UninstallComponents.WslEngine;
-        if (removeWindowsWsl.IsChecked == true) selection |= UninstallComponents.WindowsWsl;
-        return UninstallCleanup.IncludeDependencies(selection);
+        return selection;
     }
 
     private void UpdateTotal()

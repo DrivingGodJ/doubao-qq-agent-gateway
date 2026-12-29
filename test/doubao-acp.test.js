@@ -26,7 +26,11 @@ if (args[0] === "auth") console.log("用户 ID：1234");
 else if (args[0] === "--version") console.log("2.42.1");
 else if (args[0] === "model") output({result:{models:[{id:"seed-2-2-preview",efforts:["low"]}]}});
 else if (args[0] === "--list") output({sessions:[{session_id:"42",cwd:path.join(__dirname,"工作区")}]});
-else if (args[0] === "--export") output([{query:"Someone else's session"}]);
+else if (args[0] === "--export") {
+  const marker = path.join(__dirname,"firstExport");
+  if (!fs.existsSync(marker)) { fs.writeFileSync(marker, "busy"); process.exit(1); }
+  output([{query:"Someone else's session"}]);
+}
 else if (args[0] === "delete") fs.writeFileSync(path.join(__dirname,"unexpectedDelete"),"!");
 else if (args[0] === "acp") {
   if (args[1] !== "serve" || args[2] !== "-C" || args[3] !== process.cwd()) process.exit(7);
@@ -58,7 +62,7 @@ else if (args[0] === "acp") {
 } else process.exit(12);
 `;
 
-test("ACP startup coalesces, verifies cwd, filters secrets and resumes without replay", { timeout: 20000 }, async t => {
+test("ACP startup coalesces, verifies cwd, filters secrets and resumes without replay", { timeout: 45000 }, async t => {
   const { root, cwd, ledger } = fixture(t);
   const cli = join(root, "fake.cjs");
   writeFileSync(cli, mockCli);

@@ -29,15 +29,20 @@ function emit(turn, method, body) {
   write({ method, params: { threadId: turn.threadId, turnId: turn.turnId, ...body } });
 }
 
+// The CLI synchronizes freshly created histories through a shared service.
+// Allow one retry for metadata reads only. Never replay a prompt or a delete.
+async function readMetadata(args, json = true) {
+  try { return await runCli(args, json); }
+  catch (error) {
+    if (error.code === "ENOENT") throw error;
+    await pause(900);
+    return runCli(args, json);
+  }
+}
+
 async function checkAccount(force = false) {
   if (!force && Date.now() - checkedAt < 60000) return;
-  const getStatus = () => runCli(["auth", "status"], false);
-  // A transient failure is safe to retry here, before any prompt or deletion.
-  const status = await getStatus().catch(async error => {
-    if (error.code === "ENOENT") throw error;
-    await pause(800);
-    return getStatus();
-  });
+  const status = await readMetadata(["auth", "status"], false);
   const uid = /(?:用户\s*ID|User\s*ID)\s*[:：]\s*([\w.-]+)/iu.exec(status)?.[1];
   if (!uid) throw new Error("无法核验当前豆包账号，请先完成登录");
   const account = digest(uid);
@@ -193,11 +198,11 @@ async function deleteHistory(record) {
   if (!record.sessionId) return true;
   // The CLI only accepts a numeric history id. Never delete by cwd or title.
   await checkAccount(true);
-  const recent = await runCli(["--list", "--limit", "100", "--json"]);
+  const recent = await readMetadata(["--list", "--limit", "100", "--json"]);
   const matches = [];
   for (const item of recent.sessions || []) {
     if (!/^\d+$/u.test(item.session_id) || ![record.cwd, record.path].includes(item.cwd)) continue;
-    const history = await runCli(["--export", item.session_id]);
+    const history = await readMetadata(["--export", item.session_id]);
     if (history[0]?.query?.includes("[gateway:" + record.marker + "]")) matches.push(item.session_id);
   }
   if (matches.length !== 1) return false;

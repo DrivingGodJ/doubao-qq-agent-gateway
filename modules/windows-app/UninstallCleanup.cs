@@ -9,8 +9,7 @@ internal enum UninstallComponents
     RuntimeData = 1,
     DesktopCredentials = 2,
     PrivateSdk = 4,
-    WslEngine = 8,
-    WindowsWsl = 16
+    WslEngine = 8
 }
 
 internal static class UninstallCleanup
@@ -28,11 +27,7 @@ internal static class UninstallCleanup
     internal static readonly string Python = "python";
     internal static readonly string Credentials = "desktop.dpapi";
 
-    internal static UninstallComponents IncludeDependencies(UninstallComponents selection) =>
-        selection.HasFlag(UninstallComponents.WindowsWsl) ? selection | UninstallComponents.WslEngine : selection;
-
-    public static bool IsValid(UninstallComponents selection) =>
-        (int)selection is >= 0 and <= 31 && IncludeDependencies(selection) == selection;
+    public static bool IsValid(UninstallComponents selection) => (int)selection is >= 0 and <= 15;
 
     public static async Task ApplyAsync(UninstallComponents selected)
     {
@@ -52,9 +47,7 @@ internal static class UninstallCleanup
         // Validate every local selection before deleting any selected resource.
         var files = choices.Select(item => (Target: ValidateDataChild(root, item.Name, item.Directory), item.Directory)).ToArray();
 
-        if (selected.HasFlag(UninstallComponents.WindowsWsl))
-            await WslEngineSetup.UninstallSystemWslAsync();
-        else if (selected.HasFlag(UninstallComponents.WslEngine))
+        if (selected.HasFlag(UninstallComponents.WslEngine))
             await WslEngineSetup.UninstallAsync();
 
         foreach (var (target, directory) in files)

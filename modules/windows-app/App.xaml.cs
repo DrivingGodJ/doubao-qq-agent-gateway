@@ -58,7 +58,6 @@ public partial class App : Application
             return;
         }
         var main = new MainWindow();
-        _ = Task.Run(() => WslEngineSetup.CleanupQqCrashDumps());
         window = main;
         maintenanceEvent = InstallerIntegration.CreateStopEvent();
         maintenanceWait = ThreadPool.RegisterWaitForSingleObject(maintenanceEvent, (_, _) =>
