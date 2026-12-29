@@ -810,8 +810,22 @@ export class DoubaoClient {
     const child = this.child;
     this.child = null;
     this.initialized = false;
-    if (child) {
-      this.killBridgeProcess(child, "SIGTERM", { force: isWindows && child.exitCode == null });
+    if (child?.pid && child.exitCode == null && child.signalCode == null) {
+      // The shutdown RPC stops the ACP pool. Windows retains the hub cwd
+      // until the bridge exits, even after taskkill has been dispatched.
+      await new Promise(resolve => {
+        const done = () => {
+          clearTimeout(force);
+          clearTimeout(limit);
+          child.off("exit", done);
+          resolve();
+        };
+        child.once("exit", done);
+        const force = setTimeout(() => this.killBridgeProcess(child, "SIGKILL", { force: true }), 1500);
+        const limit = setTimeout(done, 5000);
+        if (isWindows) child.stdin?.end();
+        else this.killBridgeProcess(child);
+      });
     }
     if (this.mcpGateway) await new Promise((resolve) => this.mcpGateway.close(resolve));
     this.mcpGateway = null;

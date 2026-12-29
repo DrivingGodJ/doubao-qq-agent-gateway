@@ -49,6 +49,6 @@ zsh modules/macos-app/Scripts/build-pkg.sh
 
 `npm run demo` 启动只读演示，默认地址为 `http://127.0.0.1:13790/client.html`。本机已有局域网面板时可用 `DEMO_PORT=13792 npm run demo`。
 
-`node scripts/verify-doubao.mjs --live-cli` 会向已登录的豆包账号提交合成消息，使用临时目录和回环模拟 OneBot，验证去重、回包、移除、再添加与另建会话。测试不发送真实 QQ 消息，不控制设备。真实双账号登录仍需在目标机器验收。Windows 客户端尚未在 Windows 上构建验证。
+`node scripts/verify-doubao.mjs --live-cli` 会向已登录的豆包账号提交合成消息，使用临时目录和回环模拟 OneBot，验证去重、回包、移除、再添加与另建会话。测试不发送真实 QQ 消息，不控制设备。真实双账号登录仍需在目标机器验收。[Windows 构建记录](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml)提供安装包和校验值。桌面登录与 WSL 容器仍需实机验收。
 
 [人格配置](docs/PERSONA_GUIDE.md) · [家居权限](docs/HOME_ASSISTANT.md) · [本地配置](docs/LOCAL_CUSTOMIZATION.md) · [离线语音许可](docs/voice-licenses/NOTICE.txt) · [模板来源](persona/QQ-BRIDGE-NOTICE.txt)

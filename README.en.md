@@ -49,6 +49,6 @@ zsh modules/macos-app/Scripts/build-pkg.sh
 
 `npm run demo` starts a read-only demo at `http://127.0.0.1:13790/client.html`. If the LAN console is already running, use `DEMO_PORT=13792 npm run demo`.
 
-`node scripts/verify-doubao.mjs --live-cli` sends synthetic messages through the signed-in Doubao account. It uses a temporary directory and a loopback OneBot double to test deduplication, delivery, removal, re-adding and rebinding. It sends no real QQ messages and operates no devices. Two live QQ logins still require verification on the destination Mac. The Windows source has yet to be built and tested on Windows.
+`node scripts/verify-doubao.mjs --live-cli` sends synthetic messages through the signed-in Doubao account. It uses a temporary directory and a loopback OneBot double to test deduplication, delivery, removal, re-adding and rebinding. It sends no real QQ messages and operates no devices. Two live QQ logins still require verification on the destination Mac. The [Windows build workflow](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml) produces an installer and checksum. Validate desktop sign-in and WSL containers on a Windows machine.
 
 [Persona](docs/PERSONA_GUIDE.md) · [Home automation](docs/HOME_ASSISTANT.md) · [Local configuration](docs/LOCAL_CUSTOMIZATION.md) · [Voice licenses](docs/voice-licenses/NOTICE.txt) · [Template credits](persona/QQ-BRIDGE-NOTICE.txt)

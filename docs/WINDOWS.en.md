@@ -4,7 +4,7 @@
 
 [Overview](../README.en.md) · [Conversations and extensions](GUIDE.en.md)
 
-This delivery includes the Windows source. Compilation and runtime verification on Windows are still pending. The following steps describe the intended build and setup.
+The [Windows handoff](WINDOWS_HANDOFF.zh-CN.md) covers the automated build, checksums and manual testing. Verify desktop login and WSL coexistence on the target computer.
 
 ## Local build
 

@@ -4,7 +4,7 @@
 
 [返回项目](../README.md) · [会话与扩展](GUIDE.zh-CN.md)
 
-当前交付包含 Windows 源码，尚未在 Windows 上编译或验收。以下为项目的构建与接入流程。
+在[测试交接文档](WINDOWS_HANDOFF.zh-CN.md)查看 Windows 自动构建、校验和实机测试流程。桌面登录和 WSL 双开仍需在本机验收。
 
 ## 本机构建
 

@@ -12,7 +12,7 @@ function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "gateway-acp-")));
   const cwd = join(root, "工作区");
   mkdirSync(cwd);
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   return { root, cwd, ledger: join(root, "data", "bindings.json") };
 }
 
@@ -76,9 +76,11 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
     assert.equal(models.length, 1);
     const request = { threadId, groupId: "fixture", cwd, prompt: "hi", prefetchQqMessages: false };
     assert.equal((await agent.runTurn(request)).text, "reply-ok");
+    const bridge = agent.child;
     await agent.close();
+    assert.ok(bridge.exitCode !== null || bridge.signalCode !== null, "close waits for the bridge to exit");
     renameSync(ledger, ledger + ".lost");
-    rmSync(cwd, { recursive: true });
+    rmSync(cwd, { recursive: true, maxRetries: 5, retryDelay: 100 });
     agent = create();
     await agent.resumeThread(threadId, { cwd });
     assert.equal(JSON.parse(readFileSync(ledger))[threadId].sessionId, "mock-session");

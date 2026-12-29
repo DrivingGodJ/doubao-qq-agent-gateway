@@ -124,5 +124,5 @@ try {
       if (!result.deleted) throw new Error("Could not verify test history. Preserved " + root);
     }
   } finally { await agent.close(); }
-  await rm(root,{recursive:true,force:true});
+  await rm(root,{ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
