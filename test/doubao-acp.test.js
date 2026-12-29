@@ -42,7 +42,15 @@ else if (args[0] === "acp") {
     const {id,method,params:p} = JSON.parse(line);
     if (method === "initialize") return output({id, result:{protocolVersion:1}});
     if (method === "session/new" || method === "session/load") {
-      if (p.cwd !== process.cwd() || p.mcpServers.map(s=>s.name).join(",") !== "qq_gateway,demo") process.exit(8);
+      if (p.cwd !== process.cwd() || p.mcpServers.map(s=>s.name).join(",") !== "qq_gateway,demo,remote") process.exit(8);
+      for (const server of p.mcpServers) {
+        const roots = server.env.filter(e => e.name.toUpperCase() === "SYSTEMROOT");
+        if (server.name === "demo") {
+          if (roots.length !== 1 || roots[0].value !== "configured") process.exit(12);
+        } else if (process.platform === "win32" && (roots.length !== 1 || roots[0].value !== process.env.SystemRoot)) process.exit(13);
+        if (server.env.some(e => /^(ONEBOT_|DOUBAO_QQ_TEST)/i.test(e.name) ||
+              (server.name !== "qq_gateway" && /^DOUBAO_QQ_MCP_/i.test(e.name)))) process.exit(14);
+      }
       if (method === "session/load") {
         if (p.sessionId !== sessionId) process.exit(10);
         if (fs.existsSync("missing")) return output({id,error:{code:-32002,message:"gone"}});
@@ -71,7 +79,10 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
     model: "seed-2-2-preview", effort: "low", timeoutMs: 5000,
     env: { ...process.env, ONEBOT_ACCESS_TOKEN: "never", DOUBAO_QQ_TEST: "never",
       DB_AGENT_ENV_KEEP: "ONEBOT_ACCESS_TOKEN,DOUBAO_QQ_TEST", DB_AGENT_CLI: cli, DB_AGENT_SESSION_MAP_PATH: ledger },
-    extensions: { turn: async () => ({ list: ["demo"], servers: { demo: { type: "stdio", command: "synthetic" } },
+    extensions: { turn: async () => ({ list: ["demo", "remote"], servers: {
+      demo: { type: "stdio", command: "synthetic", env: { SYSTEMROOT: "configured" } },
+      remote: { type: "http", url: "https://example.invalid/mcp" }
+    },
       instructions: "unique-extension-instructions" }) }
   });
   let agent = create();

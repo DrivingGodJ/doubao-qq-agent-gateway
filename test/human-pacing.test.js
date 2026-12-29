@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as pause } from "node:timers/promises";
 import { SessionStore } from "../src/storage/session-store.js";
 import { TriggerManager } from "../src/groups/trigger-manager.js";
 import { ConversationFollowup } from "../src/qq/conversation-followup.js";
@@ -49,14 +48,19 @@ test("TriggerManager Item 1 & Item 4: merges rapid burst messages, caps wait, an
   });
   trigger.setWorker({ running: new Map(), kick: async (id) => { kicks.push(id); } });
   t.after(() => trigger.stop());
+  // Disk writes between messages must not advance the simulated burst.
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
 
   const m1 = await store.appendMessage({ groupId: "1001", messageId: "1", senderId: "2001", text: "在吗", mentionedBot: true });
   await trigger.considerMessage(m1);
-  await pause(15);
+  t.mock.timers.tick(38);
   const m2 = await store.appendMessage({ groupId: "1001", messageId: "2", senderId: "2001", text: "帮我看个事", mentionedBot: true });
   await trigger.considerMessage(m2);
-  assert.equal(kicks.length, 0, "burst must wait before waking");
-  await pause(65);
+  t.mock.timers.tick(36);
+  await Promise.resolve();
+  assert.equal(kicks.length, 0, "the second message extends the original 40 ms delay");
+  t.mock.timers.tick(1); // 75 ms from the first message, before the new 78 ms deadline.
+  await Promise.resolve();
   assert.equal(kicks.length, 1, "burst should collapse into a single worker kick");
 
   // Group followup without @ or botName uses longer debounce (Item 4)
@@ -72,7 +76,7 @@ test("TriggerManager Item 1 & Item 4: merges rapid burst messages, caps wait, an
   // Poke trigger stays immediate
   const m3 = await store.appendMessage({ groupId: "1001", messageId: "3", senderId: "2001", eventType: "poke", mentionedBot: true, text: "poke" });
   await trigger.considerMessage(m3);
-  await pause(5);
+  await Promise.resolve();
   assert.equal(kicks.length, 2, "poke should wake immediately without debounce");
 });
 

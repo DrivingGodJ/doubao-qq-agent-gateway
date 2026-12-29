@@ -76,7 +76,16 @@ function update(turn, event) {
   }
 }
 
-const envList = dict => Object.entries(dict || {}).map(([name, value]) => ({ name, value: String(value) }));
+function envList(dict) {
+  const env = Object.entries(dict || {}).map(([name, value]) => ({ name, value: String(value) }));
+  // Doubao's stdio launcher starts with a clean environment. Node on Windows
+  // needs SystemRoot even for the initial MCP handshake.
+  if (process.platform === "win32" && process.env.SystemRoot &&
+      !env.some(({ name }) => name.toUpperCase() === "SYSTEMROOT")) {
+    env.push({ name: "SystemRoot", value: process.env.SystemRoot });
+  }
+  return env;
+}
 function servers(request, record) {
   const env = {
     DOUBAO_QQ_MCP_ENDPOINT: process.env.DOUBAO_QQ_MCP_ENDPOINT,

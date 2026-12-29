@@ -6,19 +6,22 @@
 
 ## 1. 先跑不依赖账号的测试
 
-在已登录目标 GitHub 账号的 PowerShell 里执行。源码构建需要 Node.js 22+、npm 和 .NET 10 SDK。运行现成安装包可以跳过本地编译。
+在已登录目标 GitHub 账号的 PowerShell 里执行。源码构建需要 Node.js 22+、npm 和 .NET 10 SDK。附件测试另需 Python 3，CI 使用 3.13。运行现成安装包可以跳过本地编译。
 
 ```powershell
 gh repo clone DrivingGodJ/doubao-qq-agent-gateway
 Set-Location doubao-qq-agent-gateway
 git rev-parse HEAD
 node --version
+dotnet --list-sdks
 npm.cmd ci
 npm.cmd test
 npm.cmd run audit:public
 dotnet run --project test/windows-cleanup -c Release
 dotnet build modules/windows-app/DoubaoQQGateway.csproj -c Release
 ```
+
+如果 `dotnet --list-sdks` 为空，用 `Get-Command dotnet.exe -All` 检查用户目录下的 SDK。可在当前 PowerShell 会话中将其目录放到 PATH 首位。如果附件测试报 `Python was not found` 或退出码 9009，请把 `$env:TEST_PYTHON` 设为本机 Python 解释器的完整路径，或在向导装好图像组件后重新运行 `npm.cmd test`。测试会自动查找本版的私有 Python。
 
 验收时确认命令退出码为 0。私有人格样本缺失时允许对应测试跳过。优先排查 `test/doubao-acp.test.js`、`test/doubao-container.test.js` 和 `test/doubao-remote-mcp.test.js`。它们使用本地模拟服务。`test/docker-cleanup.test.js` 模拟两种 Docker 环境。Windows 专项测试遍历 512 种勾选组合，只在临时目录中用合成文件验证转储清理。
 
@@ -54,6 +57,8 @@ node scripts/verify-doubao.mjs --live-cli
 ```
 
 通过标准为退出码 0，同一条消息上报两次只出现一次模拟回复，pending 归零，移除再添加恢复旧绑定，另建会话得到不同 ID。测试最后只清理已验证属于该临时目录的合成历史。若清理失败，请保存测试路径并按标记核对，不要批量清空豆包历史。
+
+如果登录和模型列表正常，首条消息却报 `MCP server startup failed`，检查安装包中的 `gateway/modules/doubao-agent/bridge.mjs` 是否为 Windows 的 stdio 服务传入了 `SystemRoot`。只传入运行所需变量，避免把网关凭据或整个进程环境交给扩展。
 
 ## 3. 检查双开隔离
 
