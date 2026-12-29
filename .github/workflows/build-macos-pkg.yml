@@ -1,0 +1,46 @@
+name: 构建 macOS 安装包
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (without leading v)
+        required: false
+        default: "0.4.3"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-pkg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+
+      - name: Run Swift tests
+        working-directory: modules/macos-app
+        run: swift test
+
+      - name: Build macOS app bundle
+        run: ./modules/macos-app/Scripts/build-app.sh --dev
+
+      - name: Build macOS installer pkg
+        env:
+          PKG_VERSION: ${{ inputs.version }}
+        run: |
+          ./modules/macos-app/Scripts/build-pkg.sh --version "$PKG_VERSION"
+          cp dist/DoubaoQQGateway-Installer.pkg "dist/DoubaoQQGateway-${PKG_VERSION}-arm64.pkg"
+          shasum -a 256 "dist/DoubaoQQGateway-${PKG_VERSION}-arm64.pkg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-pkg-${{ inputs.version }}
+          path: dist/DoubaoQQGateway-${{ inputs.version }}-arm64.pkg
+          if-no-files-found: error

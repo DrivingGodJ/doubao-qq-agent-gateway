@@ -1,0 +1,2 @@
+# PyPI SHA-256 hashes for the bundled Python 3.13 Windows x64 runtime.
+Pillow==12.3.0 --hash=sha256:1cca606cd25738df4ed873d5ad46bbdb3d83b5cbca291f6b4ff13a4df6b0bbe8

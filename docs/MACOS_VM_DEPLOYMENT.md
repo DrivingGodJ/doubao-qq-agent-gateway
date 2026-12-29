@@ -1,0 +1,39 @@
+# 在同一台 Mac 上运行两个 QQ 网关
+
+[中文首页](../README.md) · [English](../README.en.md) · [会话与备份](readme-reference.zh-CN.md)
+
+共用 Colima 配置 `snowluma` 和本地镜像，每个机器人各用一个容器、一套凭据和三个独立的 Docker 命名卷。运行中的 WorkBuddy 版可保持在线。请给豆包版使用另一个 QQ 机器人号。
+
+## 第一次启动
+
+1. 打开 Doubao QQ Gateway。确认当前用户已登录豆包 CLI，或按向导扫码登录。CLI 与本机已有豆包环境可能共享账号。更换账号前先暂停派发。
+2. 在虚拟机与容器步骤选择已有的本地 SnowLuma 镜像。向导检查 `colima-snowluma`，复用已存在的虚拟机。仅检测到这个配置不会触发接管旧版。
+3. 展开「独立容器」检查下表。初始化操作只面向 `snowluma-doubao`，只在本机回环地址发布端口。创建时会标记容器和卷。已有同名容器的标签、卷类型、卷名、挂载点和数量必须匹配。
+4. 填写管理员和新机器人 QQ，生成独立凭据并写入 OneBot 配置。宿主机 HTTP 使用 `13000`，容器内 HTTP 仍使用 `3000`。上报地址为 `http://host.docker.internal:13789/api/onebot/event`。
+5. 在向导打开扫码桌面（`16081`），用另一个 QQ 账号登录。核对登录 QQ 号、回调连通性和会话白名单，再开启派发。管理页使用 `15099`，WebSocket 使用 `13001`。
+6. 在两个网关的设置中勾选「退出软件后保留 Colima 虚拟机运行」。关闭窗口会保留菜单栏进程。⌘Q 退出时始终停止本版网关和本版容器，未勾选时还会关闭共享虚拟机。
+
+| 容器内路径 | 豆包版命名卷 | 用途 |
+| --- | --- | --- |
+| `/app/data` | `snowluma-doubao-data` | SnowLuma 和 OneBot 配置 |
+| `/app/.config` | `snowluma-doubao-qq-config` | QQ 账号设置和登录状态 |
+| `/app/.local/share` | `snowluma-doubao-qq-data` | QQ 本地文件和缓存 |
+
+## 只读核验
+
+在源码根目录运行下列命令。没有创建豆包版容器时，归属检查会返回失败。请勿将输出中的账号信息发到公开渠道。
+
+```sh
+docker --context colima-snowluma ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
+docker --context colima-snowluma volume ls --format '{{.Name}}'
+docker --context colima-snowluma container inspect -f '{{range .Mounts}}{{println .Type .Name .Destination}}{{end}}' snowluma-doubao
+node src/qq/doubao-container.js "$(command -v docker)" colima-snowluma snowluma-doubao
+```
+
+出现归属或挂载不符时，先保存现有数据并检查来源。不要手工替换标签、复用原版卷、删除 Colima 配置或运行全局清理。两版共用虚拟机磁盘空间、CPU 和内存。磁盘空间不足时两边都可能受影响。
+
+## 服务与凭据
+
+应用标识为 `local.doubao.qq-agent-gateway`，钥匙串服务为 `Doubao QQ Gateway`。用户登录项、Hub 和 QQ 恢复服务的标签分别以 `.login`、`.chat-hub`、`.qq-runtime` 结尾。Hub 默认监听 `127.0.0.1:13789`，局域网面板另行开启，默认端口 `13790`。
+
+停止或重启容器会保留命名卷。卸载时可选择移除本版容器、卷、钥匙串与应用数据。删除卷会清除豆包版登录状态和 QQ 本地数据，应用数据也有独立的清除选项。共享虚拟机、镜像和官方 CLI 保留。

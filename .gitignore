@@ -1,0 +1,23 @@
+# Doubao QQ Agent Gateway — Private & Build Ignores
+runtime/
+/extensions/
+data/
+build/
+dist/
+config/private/
+config/qq-only.env
+config/*.plist
+!config/*.plist.example
+modules/doubao-agent/.venv/
+modules/doubao-agent/.session-map.json
+modules/doubao-agent/__pycache__/
+scripts/__pycache__/
+modules/macos-app/.build/
+modules/macos-app/.swiftpm/
+*.laodai-persona.json
+.DS_Store
+node_modules/
+modules/windows-app/bin/
+modules/windows-app/obj/
+
+/models/sense-voice/

@@ -1,0 +1,95 @@
+# 豆包 QQ 网关 · Windows 测试交接
+
+[私有仓库](https://github.com/DrivingGodJ/doubao-qq-agent-gateway) · [自动测试](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/check.yml) · [Windows 安装包](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml)
+
+目标是在 Windows x64 上验证豆包版可独立安装、续接、收发和退出，同时保留正在使用的 WorkBuddy 网关。原版代码基线为 0.4.3（`8ad22df`）。仓库只提供程序和公开模板。严禁把旧版 QQ 登录卷、白名单、私聊、真实配置、口令或二维码放进仓库和调试报告。
+
+## 1. 先跑不依赖账号的测试
+
+在已登录目标 GitHub 账号的 PowerShell 里执行。源码构建需要 Node.js 22+、npm 和 .NET 10 SDK。运行现成安装包可以跳过本地编译。
+
+```powershell
+gh repo clone DrivingGodJ/doubao-qq-agent-gateway
+Set-Location doubao-qq-agent-gateway
+git rev-parse HEAD
+node --version
+npm.cmd ci
+npm.cmd test
+npm.cmd run audit:public
+dotnet build modules/windows-app/DoubaoQQGateway.csproj -c Release
+```
+
+验收时确认命令退出码为 0。私有人格样本缺失时允许对应测试跳过。优先排查 `test/doubao-acp.test.js`、`test/doubao-container.test.js` 和 `test/doubao-remote-mcp.test.js`。它们使用本地模拟服务。
+
+从上方安装包工作流选择与目标提交一致的成功运行，下载 `windows-installer`，解压后应有 `dist` 和 `docs`。也可用以下命令获取最近一次成功构建，按输出记录该次提交。
+
+```powershell
+$run = gh run list --workflow build-windows-installer.yml --branch main --status success --limit 1 --json databaseId,headSha | ConvertFrom-Json | Select-Object -First 1
+if (!$run) { throw '没有成功的 Windows 安装包工作流' }
+$run.headSha
+$dest = Join-Path $env:TEMP ("DoubaoQQ-" + $run.databaseId)
+gh run download $run.databaseId -n windows-installer -D $dest
+$exe = Get-Item (Join-Path $dest 'dist\*-win-x64-setup.exe')
+$hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash
+$expected = ((Get-Content (Join-Path $dest 'dist\SHA256SUMS.txt') -Raw).Trim() -split '\s+')[0]
+if ($hash -ne $expected) { throw 'SHA-256 不匹配' }
+$exe.FullName
+```
+
+安装包未做 Windows 代码签名。核对来源和摘要后再安装。若需从源码自行打包，安装 Inno Setup 6 后运行 `pwsh -File modules/windows-app/Build-Installer.ps1`。CI 只构建和运行离线测试，不会登录用户账号。
+
+## 2. 桌面安装与豆包联调
+
+- 先记录 `wsl.exe --list --verbose` 以及原版服务是否在线。保留原版进程和登录状态。请使用单独的机器人 QQ，管理员号和机器人号也必须不同。
+- 在引导页准备 Node.js、WSL 2、豆包 CLI 和图像组件。WSL 实例应为 `DoubaoSnowLuma`。检查私有 CLI 安装路径，确认终端登录后能刷新账号和模型。登录信息不要截图上传。
+- 仅在授权用豆包账号发送合成测试消息时，从源码根目录执行下列命令。可在未登录 QQ 的情况下执行，测试走临时 Hub 和回环模拟 OneBot。
+
+```powershell
+$root = Join-Path $env:LOCALAPPDATA 'Doubao QQ Gateway'
+$cli = Join-Path $root 'python\cli\node_modules\@bytedance\doubao-cli\scripts\run.cjs'
+node $cli --version
+node $cli auth status --verify
+node scripts/verify-doubao.mjs --live-cli
+```
+
+通过标准为退出码 0，同一条消息上报两次只出现一次模拟回复，pending 归零，移除再添加恢复旧绑定，另建会话得到不同 ID。测试最后只清理已验证属于该临时目录的合成历史。若清理失败，请保存测试路径并按标记核对，不要批量清空豆包历史。
+
+## 3. 检查双开隔离
+
+```powershell
+wsl.exe --list --verbose
+wsl.exe -d DoubaoSnowLuma -u root -- docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
+wsl.exe -d DoubaoSnowLuma -u root -- docker volume ls --format '{{.Name}}'
+wsl.exe -d DoubaoSnowLuma -u root -- docker inspect -f '{{range .Mounts}}{{println .Type .Name .Destination}}{{end}}' doubao-qq-snowluma
+Get-NetTCPConnection -State Listen -LocalPort 13000,13001,15099,16081,13789,13790,13791 -ErrorAction SilentlyContinue
+```
+
+| 项目 | 预期结果 |
+| --- | --- |
+| 容器与归属 | `doubao-qq-snowluma`，标签 `org.doubao.qq-gateway=windows` |
+| `/app/data` | `doubao-qq-snowluma-data` |
+| `/app/.config` | `doubao-qq-snowluma-config` |
+| `/app/.local/share` | `doubao-qq-snowluma-home` |
+| 主机端口 | OneBot `13000 / 13001`，管理页 `15099`，扫码桌面 `16081` |
+| 网关 | Hub `13789`，可选局域网面板 `13790`，回调 `http://host.docker.internal:13791/api/onebot/event` |
+| 私有数据 | `%LOCALAPPDATA%\Doubao QQ Gateway`，会话在 `runtime\qq-only-data`，映射为 `runtime\doubao-sessions.json` |
+
+检查标签或挂载失败应停止初始化。不要运行 `docker system prune`、`docker volume prune`、`wsl --shutdown`，不要注销已有发行版。无需为测试删除真实卷。
+
+## 4. 实机验收
+
+| 检查 | 操作和通过标准 |
+| --- | --- |
+| 首次运行 | 试一次包含空格或汉字的用户路径。向导登录后能显示 CLI 版本、模型和推理档位。没有上下文压缩和用量统计入口。 |
+| 收发 | 经账号所有者同意后，仅使用指定测试联系人或群。检查一条纯文字、引用、图片和文件，目标正确且不重复发送。未授权情况下用第 2 节的模拟回包。 |
+| 工作区 | 让测试会话报告当前目录。群聊应位于 `runtime\group-workspaces\<群号>`，独立私聊位于 `runtime\private-workspaces\<QQ 号>`。重启后口令可续接。 |
+| 扩展 | 导入无副作用的测试 Skill 和 MCP，仅分配给一个测试会话。停用后下一轮不再注入。CLI 自带或自行发现的工具单独记录，不视为网关授权。 |
+| 恢复 | 仅用临时测试会话。移除后再添加应续接旧绑定。把测试目录改名保存，验证目录和模板自动补建。原文件内容不自动还原。另建会话保留文件和待处理消息。重置会尝试删除已核验的历史，勿对真实会话测试。 |
+| 退出 | 关闭窗口缩到托盘。勾选保留 WSL 后从托盘退出，只停本版容器。未勾选时也停止 `DoubaoSnowLuma`。两种模式都要确认原网关在线和登录不变。 |
+| 升级 | 再次启动或覆盖安装后核对配置、工作区和登录卷。未获数据清除授权时，不测试卸载中的清除选项。 |
+
+不要在自动验收中控制家居、写入真实日历或发布空间动态。故障时先看 `runtime\logs`，再按层排查 `modules/windows-app/GatewayRuntime*.cs`、`src/server.js`、`src/doubao/client.js` 和 `modules/doubao-agent/bridge.mjs`。Docker 校验位于 `src/qq/doubao-container.js`。
+
+## 5. 回传结果
+
+记录提交 SHA、Windows 版本和架构、Node / CLI / WSL 版本、安装包摘要、每项通过或未测状态、最短复现步骤、期望与实际结果。只附脱敏后的首条错误和必要上下文。修复后运行同一回归并记录结果，保留用户手动修改。
