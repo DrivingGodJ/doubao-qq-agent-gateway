@@ -542,7 +542,31 @@ test("QqFileManager.addCustomFace accepts buffer and custom filePath", async (t)
 
 test("server.js end-to-end HTTP endpoints for trash, retry, reconcile, and blacklist", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "qq-server-stickers-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let child, oneBotServer;
+  // node:test after hooks run in registration order. Stop the hub and its
+  // bridge before removing the directory held open as the bridge cwd.
+  t.after(async () => {
+    if (child && child.exitCode == null && child.signalCode == null) {
+      const exited = new Promise((resolve) => child.once("exit", resolve));
+      if (process.platform === "win32" && child.pid) {
+        try { spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 3000 }); } catch {}
+      }
+      if (child.exitCode == null && child.signalCode == null) {
+        try { child.kill("SIGTERM"); } catch {}
+      }
+      if (child.exitCode == null && child.signalCode == null) {
+        await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000).unref())]);
+      }
+      if (child.exitCode == null && child.signalCode == null) {
+        try { child.kill("SIGKILL"); } catch {}
+      }
+    }
+    if (oneBotServer?.listening) {
+      oneBotServer.closeAllConnections();
+      await new Promise(resolve => oneBotServer.close(resolve));
+    }
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
 
   const runtimeDir = join(root, "runtime");
   const dataDir = join(runtimeDir, "qq-only-data");
@@ -602,7 +626,7 @@ test("server.js end-to-end HTTP endpoints for trash, retry, reconcile, and black
     { emoji_id: "fav-wild-e2e", md5: "99999999999999999999999999999999" }
   ];
   const deletedIds = [];
-  const oneBotServer = createServer((req, res) => {
+  oneBotServer = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
@@ -629,10 +653,6 @@ test("server.js end-to-end HTTP endpoints for trash, retry, reconcile, and black
   });
 
   await new Promise((resolve) => oneBotServer.listen(0, "127.0.0.1", resolve));
-  t.after(async () => {
-    oneBotServer.closeAllConnections?.();
-    await new Promise((resolve) => oneBotServer.close(() => resolve()));
-  });
   const oneBotPort = oneBotServer.address().port;
 
   // Reserve a free port for server.js
@@ -641,10 +661,12 @@ test("server.js end-to-end HTTP endpoints for trash, retry, reconcile, and black
   const hubPort = probe.address().port;
   await new Promise((resolve) => probe.close(resolve));
 
-  const child = spawn(process.execPath, ["src/server.js"], {
+  child = spawn(process.execPath, ["src/server.js"], {
     cwd: process.cwd(),
     env: {
-      ...process.env,
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DOUBAO_QQ_|DB_AGENT_|ONEBOT_)/iu.test(key))),
+      DOUBAO_QQ_DOCKER_PATH: join(root, "no-docker"),
+      DOUBAO_QQ_SHARED_DATA_DIR: join(root, "shared"),
       DOUBAO_QQ_RUNTIME_DIR: runtimeDir,
       DOUBAO_QQ_HOST: "127.0.0.1",
       DOUBAO_QQ_PORT: String(hubPort),
@@ -659,23 +681,6 @@ test("server.js end-to-end HTTP endpoints for trash, retry, reconcile, and black
       ONEBOT_ACCESS_TOKEN: "test-token"
     },
     stdio: "ignore"
-  });
-  t.after(async () => {
-    if (child.exitCode == null && child.signalCode == null) {
-      const exited = new Promise((resolve) => child.once("exit", resolve));
-      if (process.platform === "win32" && child.pid) {
-        try { spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 3000 }); } catch {}
-      }
-      if (child.exitCode == null && child.signalCode == null) {
-        try { child.kill("SIGTERM"); } catch {}
-      }
-      if (child.exitCode == null && child.signalCode == null) {
-        await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))]);
-      }
-      if (child.exitCode == null && child.signalCode == null) {
-        try { child.kill("SIGKILL"); } catch {}
-      }
-    }
   });
 
   const baseUrl = `http://127.0.0.1:${hubPort}`;
