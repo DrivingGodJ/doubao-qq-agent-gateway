@@ -72,14 +72,9 @@ internal static partial class WslEngineSetup
         #!/bin/sh
         set -eu
 
-        disable_core_dumps() {
-          current="$(cat /proc/sys/kernel/core_pattern 2>/dev/null || true)"
-          case "$current" in
-            ""|/dev/null) ;;
-            *) sysctl -w kernel.core_pattern=/dev/null >/dev/null 2>&1 || printf '/dev/null\n' >/proc/sys/kernel/core_pattern 2>/dev/null || true ;;
-          esac
-        }
-        disable_core_dumps
+        # Keep limits local to the daemon and its containers. Do not change
+        # the kernel-wide crash handler used by other distributions.
+        ulimit -c 0
 
         configure_host_bridge() {
           docker0_ip="$(ip -4 addr show docker0 2>/dev/null | awk '/inet / {print $2; exit}' | cut -d/ -f1 || true)"
@@ -233,7 +228,7 @@ internal static partial class WslEngineSetup
 
         bool distroInstalled = installed && await HasDistroAsync(cancellation);
         bool engineReady = false;
-        if (distroInstalled && await IsDistroRunningAsync(cancellation))
+        if (distroInstalled && HasOwnedEngineDirectory() && await IsDistroRunningAsync(cancellation))
         {
             engineReady = await ProbeDockerInfoAsync(TimeSpan.FromSeconds(4), cancellation);
         }
@@ -334,8 +329,12 @@ internal static partial class WslEngineSetup
                 await EnsureRunningCoreAsync(progress, cancellation);
                 return "已有的 DoubaoSnowLuma 已就绪。";
             }
-            if (Directory.Exists(EngineDirectory) && Directory.EnumerateFileSystemEntries(EngineDirectory).Any())
-                throw new IOException("检测到已有的轻量引擎文件，请先核对 WSL 注册状态和虚拟磁盘。");
+            if (Directory.Exists(DesktopSettings.DataDirectory) &&
+                File.GetAttributes(DesktopSettings.DataDirectory).HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("网关目录是链接，已停止配置。");
+            if (Directory.Exists(EngineDirectory) && (File.GetAttributes(EngineDirectory).HasFlag(FileAttributes.ReparsePoint)
+                || Directory.EnumerateFileSystemEntries(EngineDirectory).Any()))
+                throw new IOException("检测到已有的轻量引擎文件或链接，请先核对 WSL 注册状态和虚拟磁盘。");
 
             Directory.CreateDirectory(GatewayRuntime.RuntimeDirectory);
             using var staging = new InstallerStaging(GatewayRuntime.RuntimeDirectory, LogFile);
@@ -346,6 +345,9 @@ internal static partial class WslEngineSetup
             StopKeepAlive();
             engineConfigSynced = false;
             Directory.CreateDirectory(EngineDirectory);
+            if (IsDistroRegistered() || File.GetAttributes(EngineDirectory).HasFlag(FileAttributes.ReparsePoint)
+                || Directory.EnumerateFileSystemEntries(EngineDirectory).Any())
+                throw new IOException("下载期间轻量引擎目录或注册状态发生变化，已停止导入。");
 
             progress(new("正在创建极简 Alpine WSL 2 容器引擎…"));
             try
@@ -358,6 +360,7 @@ internal static partial class WslEngineSetup
                 throw new IOException($"创建 WSL 2 轻量引擎失败。请确认已启用「虚拟机平台」并在 BIOS 开启硬件虚拟化。\n{error.Message}", error);
             }
 
+            if (!HasOwnedEngineDirectory()) throw new IOException("无法核对新实例的安装目录，已停止配置。");
             progress(new("正在配置 WSL 引擎环境…"));
             await WriteLinuxFileAsync("/etc/wsl.conf", WslConfContent, executable: false, cancellation);
 
@@ -445,6 +448,7 @@ internal static partial class WslEngineSetup
             return "尚未安装最新版 WSL 2。请先点击「安装 / 更新最新 WSL」。";
         if (!status.DistroInstalled)
             return "WSL 2 已就绪，但尚未安装轻量容器引擎。请点击「一键安装 WSL 轻量引擎」。";
+        if (!HasOwnedEngineDirectory()) return "同名实例的安装目录与网关不符，已停止配置。";
         if (!status.EngineReady)
             return "已安装 DoubaoSnowLuma，但轻量引擎尚未启动。请点击「启动并检测轻量引擎」。";
         return $"WSL 轻量容器引擎（{DesktopSettings.WslDistro}）已就绪。";

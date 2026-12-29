@@ -133,7 +133,7 @@ struct MaintenanceDataTab: View {
             }
 
             Section("彻底卸载与空间回收") {
-                Text("按需移除本版容器、数据卷与网关数据。共用的 Colima、镜像与豆包账号会保留。")
+                Text("检测共享的 Colima 和 Docker 数据，按需选择容器、卷、镜像、虚拟机与网关数据。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

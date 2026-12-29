@@ -195,7 +195,7 @@ internal sealed class UninstallWindow : Window
                             (docker.Others.Length == 0 ? "" : "其他容器：" + string.Join("、", docker.Others) + "。"));
                     if (docker.SharedVolumes) notes.Add("其他容器挂载了 QQ 卷，已禁用单独删卷。");
                     if (docker.ImageShared) notes.Add("镜像仍有其他容器引用，已禁用单独删除镜像。");
-                    else if (docker.ImageEligible && !docker.HasOtherData) suggestion |= UninstallComponents.Images;
+                    else if (docker.HasContainer && docker.ImageEligible && !docker.HasOtherData) suggestion |= UninstallComponents.Images;
                 }
             }
             (appBytes, dataBytes, credentialsBytes, sdkBytes, wslEngineBytes) = await Task.Run(() =>

@@ -786,7 +786,12 @@ struct GatewayCoreTests {
 
         let uninstall = UninstallService(homeDirectory: root, appBundleURL: fakeApp, bundleResourceURL: nil)
         let report = await uninstall.scan()
-        #expect(report.items.count == 2)
+        #expect(report.items.count == 4)
+        #expect(report.hasVM)
+        #expect(report.docker == nil)
+        #expect(!report.recommendations.removeColima)
+        let vmItem = try #require(report.items.first { $0.id == "vm" })
+        #expect(vmItem.bytes >= 4096)
         let dataItem = try #require(report.items.first { $0.id == "data" })
         #expect(dataItem.bytes >= 2048)
     }

@@ -25,6 +25,10 @@ Run QQ group and private conversations through the official Doubao CLI. This edi
 
 The two editions share the `snowluma` VM. With the setting on, ⌘Q stops this gateway and its QQ container. With it off, quitting also shuts down the shared VM, taking the other edition offline. Closing the window leaves the app in the menu bar.
 
+## Installation and removal
+
+Windows uses separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Reinstalling checks and reuses the existing Doubao instance. On either platform, remove only the app or select QQ containers, volumes and images separately. The wizard reports other detected users of shared resources. Deleting the shared Mac VM erases WB container data. Removing system WSL can disable other Windows applications. Both options start unchecked.
+
 ## Features
 
 - **Sessions** — Group and private chats, linked contexts, pending messages, interruption, cancellation and retries. The signed-in CLI supplies models and reasoning levels. Gateway controls for context compression and usage statistics have been removed.

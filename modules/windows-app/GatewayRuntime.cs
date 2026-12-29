@@ -366,6 +366,8 @@ internal sealed partial class GatewayRuntime(DesktopSettings settings) : IDispos
         Dictionary<string, string>? environment = null, Action<string>? onOutputLine = null,
         CancellationToken cancellation = default, TimeSpan? timeout = null)
     {
+        if (!WslEngineSetup.HasOwnedEngineDirectory())
+            throw new IOException("未找到网关管理的 DoubaoSnowLuma 实例，已拒绝操作容器。");
         var wslEnvironment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["WSL_UTF8"] = "1"

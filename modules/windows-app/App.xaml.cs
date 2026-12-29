@@ -11,6 +11,7 @@ public partial class App : Application
     private Mutex? singleInstance;
     private EventWaitHandle? maintenanceEvent;
     private RegisteredWaitHandle? maintenanceWait;
+    private System.Threading.Timer? crashCleanup;
 
     public App() => InitializeComponent();
 
@@ -64,7 +65,11 @@ public partial class App : Application
             return;
         }
         var main = new MainWindow();
-        _ = Task.Run(() => WslEngineSetup.CleanupQqCrashDumps());
+        crashCleanup = new System.Threading.Timer(_ =>
+        {
+            try { WslEngineSetup.CleanupQqCrashDumps(); }
+            catch (Exception error) { System.Diagnostics.Debug.WriteLine(error.Message); }
+        }, null, TimeSpan.Zero, TimeSpan.FromMinutes(10));
         window = main;
         maintenanceEvent = InstallerIntegration.CreateStopEvent();
         maintenanceWait = ThreadPool.RegisterWaitForSingleObject(maintenanceEvent, (_, _) =>
@@ -74,6 +79,7 @@ public partial class App : Application
         }, null, Timeout.Infinite, executeOnlyOnce: true);
         main.Closed += (_, _) =>
         {
+            crashCleanup?.Dispose();
             maintenanceWait?.Unregister(null);
             maintenanceEvent?.Dispose();
             ReleaseSingleInstance();

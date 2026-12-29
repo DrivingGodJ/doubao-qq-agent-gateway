@@ -36,4 +36,18 @@ node src/qq/doubao-container.js "$(command -v docker)" colima-snowluma snowluma-
 
 应用标识为 `local.doubao.qq-agent-gateway`，钥匙串服务为 `Doubao QQ Gateway`。用户登录项、Hub 和 QQ 恢复服务的标签分别以 `.login`、`.chat-hub`、`.qq-runtime` 结尾。Hub 默认监听 `127.0.0.1:13789`，局域网面板另行开启，默认端口 `13790`。
 
-停止或重启容器会保留命名卷。卸载时可选择移除本版容器、卷、钥匙串与应用数据。删除卷会清除豆包版登录状态和 QQ 本地数据，应用数据也有独立的清除选项。共享虚拟机、镜像和官方 CLI 保留。
+## 按需卸载
+
+在「设置 → 存储、日志与卸载」中打开向导。初次扫描只查看现有资源。它会识别 WB 应用和数据目录，检查 Docker 中的容器、卷和镜像引用，包含已经停止的容器。虚拟机关闭时可手动启动已有配置再扫描。只读检查也可以在仓库运行 `node src/qq/docker-cleanup.js --inspect`。
+
+| 选择 | 影响 |
+| --- | --- |
+| 只卸载程序 | 移除应用和启动项，保留偏好设置、工作区、钥匙串、QQ 登录数据和 Docker 环境。 |
+| 豆包版 QQ 容器 | 只移除 `snowluma-doubao`。重新创建时可以复用原来的专用卷。 |
+| QQ 数据卷 | 同时移除本版容器和三个专用卷，丢失本版 QQ 登录状态及卷内文件。不会移除 WB 的卷。 |
+| SnowLuma 镜像 | 同时移除本版容器，可以保留卷。其他容器仍有引用时禁用这项。 |
+| 整个 `snowluma` 虚拟机 | 会一并删除 WB 在其中的全部容器、镜像、卷和文件。默认关闭，需要再次确认。其他 Colima 配置、Docker 工具和豆包官方 CLI 保留。 |
+
+卸载前可单独选择清理偏好设置、钥匙串或应用数据。应用数据包含会话索引、扩展和工作区文件，请先备份重要内容。单删卷或镜像可能不会立即缩小虚拟磁盘。单项清理前会重新核对归属和引用，清单存在冲突时会停止。
+
+只查看脚本计划可运行 `zsh modules/macos-app/Scripts/uninstall.command --dry-run --remove-container --remove-volumes`。不要用整机删除解决容器归属冲突。

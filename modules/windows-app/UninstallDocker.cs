@@ -36,7 +36,8 @@ internal static class UninstallDocker
         var wasRunning = await WslEngineSetup.IsDistroRunningAsync(CancellationToken.None);
         try
         {
-            await WslEngineSetup.EnsureRunningAsync(cleanDumps: false);
+            if (!wasRunning || !(await WslEngineSetup.InspectWslAsync()).EngineReady)
+                await WslEngineSetup.EnsureRunningAsync(cleanDumps: false);
             await InvokeAsync(args.ToArray(), 120);
         }
         finally

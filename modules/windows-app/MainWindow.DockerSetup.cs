@@ -143,7 +143,7 @@ public sealed partial class MainWindow
         header.Children.Add(title);
         header.Children.Add(badge.Root);
         panel.Children.Add(header);
-        panel.Children.Add(Muted($"免 Docker Desktop，仅创建独立的极简 WSL 2 容器引擎 {DesktopSettings.WslDistro}（低内存、无常驻界面、独立隔离、自动启停）。"));
+        panel.Children.Add(Muted($"本版使用独立的 {DesktopSettings.WslDistro}，无需 Docker Desktop。重复安装会核对并复用本版实例和卷，目录不符会停止。"));
 
         var state = Body(WslEngineSetup.IsDistroRegistered()
             ? $"正在检测 {DesktopSettings.WslDistro} 轻量引擎运行状态…"

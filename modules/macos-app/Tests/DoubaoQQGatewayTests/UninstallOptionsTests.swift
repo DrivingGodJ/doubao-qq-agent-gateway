@@ -1,25 +1,72 @@
+import Foundation
 import Testing
 @testable import DoubaoQQGateway
 
 @Suite("Doubao uninstall scope")
 struct UninstallOptionsTests {
-    @Test func sharedAssetsAreNeverRemoved() {
-        let args = UninstallService.buildScriptArguments(for: UninstallOptions())
-        #expect(args.contains("--remove-container") && args.contains("--remove-volumes"))
-        #expect(!args.contains { $0.contains("colima") || $0.contains("image") || $0.contains("doubao") })
+    @Test func appOnlyPreservesAccountAndData() {
+        let options = UninstallOptions()
+        #expect(UninstallService.buildScriptArguments(for: options) == ["--yes", "--remove-app"])
+        let unknown = UninstallScanReport(items: [], totalBytes: 0, hasVM: true)
+        #expect(unknown.recommendations == options)
     }
-    @Test func containerAndVolumesAreLinked() {
+
+    @Test func sharedImageAndWBChangeTheRecommendations() throws {
+        let json = """
+        {"hasContainer":true,"volumeCount":3,"image":"snowluma-local:v1","imageEligible":false,
+         "imageShared":true,"others":["snowluma"],"otherVolumes":3,"otherImages":0,"conflict":"","sharedVolumes":false}
+        """
+        let docker = try JSONDecoder().decode(UninstallDockerScan.self, from: Data(json.utf8))
+        let report = UninstallScanReport(items: [], totalBytes: 0, docker: docker, hasWB: true, hasVM: true)
+        #expect(report.impact.contains("snowluma"))
+        #expect(report.impact.contains("WorkBuddy"))
+        #expect(report.recommendations.removeContainer)
+        #expect(!report.recommendations.removeImages)
+        #expect(!report.recommendations.removeVolumes)
+        #expect(!report.recommendations.removeColima)
+    }
+
+    @Test func exclusiveUnusedImageAndContainerMayBeSuggested() {
+        let scan = UninstallDockerScan(hasContainer: true, volumeCount: 3, image: "snowluma:v1", imageEligible: true,
+            imageShared: false, others: [], otherVolumes: 0, otherImages: 0, conflict: "", sharedVolumes: false)
+        var report = UninstallScanReport(items: [], totalBytes: 0, docker: scan, hasVM: true)
+        #expect(report.recommendations.removeImages)
+        report.hasWB = true
+        #expect(!report.recommendations.removeImages)
+    }
+
+    @Test func linkedChoicesDoNotClearPreviousChoices() {
         var options = UninstallOptions()
-        options.setRemoveContainer(false)
-        #expect(!options.removeVolumes)
-        options.setRemoveVolumes(true)
-        #expect(options.removeContainer)
-        options.removeContainer = false
+        options.removeApp = false
+        #expect(!options.hasAnySelection)
+        options.removeVolumes = true
         #expect(options.normalized().removeContainer)
+        #expect(!options.normalized().removeImages)
+        options.removeVolumes = false
+        options.removeImages = true
+        #expect(UninstallService.buildScriptArguments(for: options) == ["--yes", "--remove-container", "--remove-images"])
+        options.removeColima = true
+        let args = UninstallService.buildScriptArguments(for: options)
+        #expect(args.contains("--remove-colima") && args.contains("--acknowledge-shared-vm"))
+        #expect(args.contains("--remove-volumes") && args.contains("--remove-images"))
+        options.removeColima = false
+        #expect(!options.normalized().removeVolumes)
+        #expect(options.normalized().removeImages)
+        #expect(!UninstallService.buildScriptArguments(for: options).contains("--acknowledge-shared-vm"))
     }
-    @Test func selectedDataExcludesSharedVM() {
-        let items = ["vm", "app", "data", "doubao"].map { UninstallScannedItem(id: $0, title: $0, detail: "", bytes: 100, paths: []) }
+
+    @Test func vmBytesAreCountedOnceOnlyWhenRemovingVM() {
+        let items = ["vm", "app", "data", "prefs"].map { UninstallScannedItem(id: $0, title: $0, detail: "", bytes: 100, paths: []) }
         let report = UninstallScanReport(items: items, totalBytes: 400)
-        #expect(report.selectedReclaimBytes(for: UninstallOptions()) == 200)
+        var options = UninstallOptions()
+        #expect(report.selectedReclaimBytes(for: options) == 100)
+        options.removeImages = true
+        options.removeVolumes = true
+        #expect(report.selectedReclaimBytes(for: options) == 100)
+        options.removeColima = true
+        #expect(report.selectedReclaimBytes(for: options) == 200)
+        options.removePreferences = true
+        options.removeAppData = true
+        #expect(report.selectedReclaimBytes(for: options) == 400)
     }
 }
