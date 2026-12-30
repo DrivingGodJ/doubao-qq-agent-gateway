@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -76,21 +76,68 @@ try {
     sub_type: "friend", message_id: 71234, user_id: owner, sender: { user_id: owner, nickname: "模拟用户" },
     message: [{ type: "text", data: { text: "本轮只用 send_message 发一条纯文字回复，内容仅为 " + marker + "。不要调用其他服务或发送表情。" } }] };
   assert.equal((await api("onebot/event", { ...event, self_id: bot+1 })).status, "ignored");
-  console.log("mock inbound", await api("onebot/event", event));
-  await api("onebot/event", event);
-  let current;
-  for (let i=0;i<180;i++) {
-    await delay(750);
-    current = await session();
-    if (current?.lastError) throw new Error(current.lastError);
-    if (sends.length && !current.busy && !current.processing && !current.pendingMessages?.length) break;
+  async function deliver(expected, count) {
+    const inbound = { ...event, message_id: event.message_id + count, time: Math.floor(Date.now()/1000),
+      message: [{ type: "text", data: { text: event.message[0].data.text.replace(marker, expected) } }] };
+    await api("onebot/event", inbound);
+    await api("onebot/event", inbound);
+    for (let i=0; i<180; i++) {
+      await delay(750);
+      const current = await session();
+      if (current?.lastError) throw new Error(current.lastError);
+      if (sends.length >= count && !current.busy && !current.processing && !current.pendingMessages?.length) {
+        assert.equal(sends.length, count);
+        assert.ok(sends[count-1].payload.includes(expected));
+        console.log("mock outbound", count, sends[count-1].route, "pending", current.pendingMessages.length);
+        return current;
+      }
+    }
+    throw new Error("Delivery timed out");
   }
-  console.log("mock outbound", sends.map(s => s.route), "pending", current?.pendingMessages?.length);
-  assert.equal(sends.length, 1);
-  assert.ok(sends[0].payload.includes(marker));
-  assert.equal(current.pendingMessages.length, 0);
+  const current = await deliver(marker, 1);
+  const binding = async () => JSON.parse(await readFile(env.DB_AGENT_SESSION_MAP_PATH, "utf8"))[current.threadId];
+  const original = await binding();
+  assert.ok(original.path.startsWith(root));
+  assert.equal(await realpath(original.path), original.cwd);
+  assert.ok(original.fixed.rules && original.fixed.extensions);
+  const memory = join(original.path, "MEMORY.md");
+  const members = join(original.path, "qq-members.json");
+  await appendFile(memory, "\n" + marker + "\n");
+  await rm(members);
+  // Simulate deletion outside the running Hub. Match the canonical test
+  // directory, opaque binding AND generated QQ prompt before deleting.
+  if (env.DB_AGENT_CLI) process.env.DB_AGENT_CLI = env.DB_AGENT_CLI;
+  else delete process.env.DB_AGENT_CLI;
+  const { runCli } = await import("../modules/doubao-agent/acp.mjs");
+  const sessions = async () => (await runCli(["--list","--limit","100","--json"])).sessions
+    .filter(s => s.cwd === original.cwd && /^\d+$/u.test(s.session_id));
+  const testSessions = await sessions();
+  assert.equal(testSessions.length, 1);
+  const id = testSessions[0].session_id;
+  const history = await runCli(["--export", id]);
+  assert.ok(history[0].query.startsWith("[gateway:" + original.marker + "]") && history[0].query.includes(marker));
+  await runCli(["delete", id, "--yes"], false);
+  assert.equal((await sessions()).length, 0);
+  const second = "MOCK-" + randomUUID().slice(0, 6);
+  const after = await deliver(second, 2);
+  assert.equal(after.threadId, current.threadId);
+  const rebuilt = await binding();
+  assert.ok(rebuilt.rebuiltAt && !rebuilt.restorePending);
+  assert.notEqual(rebuilt.sessionId, original.sessionId);
+  assert.notEqual(rebuilt.marker, original.marker);
+  assert.equal(rebuilt.cwd, original.cwd);
+  assert.ok((await readFile(memory, "utf8")).includes(marker));
+  assert.ok(existsSync(members));
+  const fresh = await sessions();
+  assert.equal(fresh.length, 1);
+  const first = (await runCli(["--export", fresh[0].session_id]))[0].query;
+  for (const token of [rebuilt.marker, "<agent_persona>", "[qq-extensions:", "【会话重建】", second])
+    assert.ok(first.includes(token), "Fresh Doubao conversation must contain " + token);
+  console.log("PASS: external deletion, automatic rebuild, rules, workspace files and delivery");
   const state = await api("state");
-  assert.ok(state.ai.availableModels.some(m => m.model === "seed-2-2-preview"));
+  assert.ok(state.ai.availableModels.some(m => m.model !== "auto" && m.isDefault));
+  assert.equal(state.ai.cliPermissionMode, "always_allow");
+  assert.equal(state.ai.permissionModeOptions, undefined);
   assert.equal(state.ai.contextTokenOptions, undefined);
   const native = await api("extensions/native");
   assert.ok(Array.isArray(native.nativeSkills));

@@ -31,11 +31,11 @@ Windows uses separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Re
 
 ## Features
 
-- **Sessions** — Group and private chats, linked contexts, pending messages, interruption, cancellation and retries. The signed-in CLI supplies models and reasoning levels. Gateway controls for context compression and usage statistics have been removed.
+- **Sessions** — Group, private and linked conversations support queued messages, interruptions, cancellation and retries. Model and reasoning settings follow the signed-in account by default. The gateway sends the persona and rules on the first turn and refreshes them when they change or history is missing. It has no controls for context compression or usage statistics.
 - **QQ tools** — Images, stickers, files, voice transcripts, group management, subscriptions and Qzone tasks. Availability depends on bridge support, account capabilities and conversation permissions.
-- **Extensions** — Import copies of Skills and stdio, HTTP or SSE MCP services and grant them per conversation. The CLI can still discover built-in, user and project extensions. Disabling a gateway copy only affects that copy. The Mac UI can list CLI-reported Skills.
-- **Workspaces** — Each turn sets the directory using `-C`, ACP and an explicit task instruction. The gateway checks the returned path. Cross-directory reads are allowed. In workspace-write mode the gateway approves edits inside the assigned directory and denies shell commands. Assess third-party MCP servers and native CLI tools separately.
-- **Recovery** — Recreate missing folders, a memory template or a missing binding file from its surviving copy. Adding a removed QQ target again can reconnect its archived binding. If remote history is gone, start a new session with local files and pending messages intact. Recover deleted file contents from backups.
+- **Extensions** — Ask the agent in group or private chats to install, update and assign gateway Skills and MCP servers. It judges OWNER authorization across turns. The CLI can also discover built-in, user and project extensions. Disabling a gateway copy affects only that copy.
+- **Execution and workspaces** — Doubao uses Always Allow so QQ never waits for approval. Each turn identifies its own folder and allows reading other workspaces as needed. QQ transfer settings govern files sent or saved by the gateway. They cannot restrict shell commands or third-party tools. Only connect trusted chats.
+- **Recovery** — If you delete a conversation in Doubao, the next request creates a replacement in the same workspace, reloads the persona and extensions, and processes queued messages. Deleted Doubao history cannot be restored. File contents require a backup.
 
 The Mac app stores session data under `~/Library/Application Support/DoubaoQQGateway/runtime`. It leaves the Doubao desktop workspace preference unchanged. The CLI may also create its own session folders.
 

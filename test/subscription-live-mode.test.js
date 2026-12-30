@@ -16,9 +16,9 @@ import {
   OWNER_QQ_ID,
   THREAD_INSTRUCTIONS_REVISION,
   gatewaySystemInstructions,
-  sandboxForTrigger
+  groupFileAccess
 } from "../src/security/policy.js";
-import { privateSandbox } from "../src/security/subscription-policy.js";
+import { privateFileAccess } from "../src/security/subscription-policy.js";
 import { SessionStore } from "../src/storage/session-store.js";
 import { SubscriptionStore } from "../src/storage/subscription-store.js";
 import { DoubaoClient } from "../src/doubao/client.js";
@@ -34,38 +34,38 @@ test("policy revision 30 opens subscription_auto to normal workspace/OWNER permi
   assert.match(sys, /read_source_messages/);
 
   const workspaceDir = join(tmpdir(), "wb-group-10001");
-  const groupSub = sandboxForTrigger({ reason: "subscription_auto", trust: "SYSTEM" }, { workspaceDir });
-  assert.equal(groupSub.turnSandbox.type, "workspaceWrite");
-  assert.equal(groupSub.mode, "SHARED_AGENT_RISK_SCOPED");
+  const groupSub = groupFileAccess({ reason: "subscription_auto", trust: "SYSTEM" }, { workspaceDir });
+  assert.equal(groupSub.qqFileScope, "workspace");
+  assert.deepEqual(groupSub.allowedFileRoots, [workspaceDir]);
   assert.equal(groupSub.allowQqFiles, true);
 
   if (OWNER_QQ_ID) {
-    const ownerSub = privateSandbox(OWNER_QQ_ID, { reason: "subscription_auto" });
-    assert.equal(ownerSub.turnSandbox.type, "dangerFullAccess");
+    const ownerSub = privateFileAccess(OWNER_QQ_ID, { reason: "subscription_auto" });
+    assert.equal(ownerSub.qqFileScope, "anywhere");
     assert.equal(ownerSub.allowQqFiles, true);
   }
-  const nonOwnerSub = privateSandbox("999999999", { reason: "subscription_auto" });
-  assert.equal(nonOwnerSub.turnSandbox.type, "readOnly");
+  const nonOwnerSub = privateFileAccess("999999999", { reason: "subscription_auto" });
+  assert.equal(nonOwnerSub.qqFileScope, "off");
   assert.equal(nonOwnerSub.allowQqFiles, false);
 });
 
-test("extension management requires a direct, independent full-access OWNER private turn", { skip: !OWNER_QQ_ID }, () => {
+test("all QQ triggers keep the real extension target regardless of sender, file scope or linked context", { skip: !OWNER_QQ_ID }, () => {
   const trigger = { reason: "mention", senderId: OWNER_QQ_ID, trust: "OWNER" };
   const scope = (changes = {}) => createLiveConversationTools({
     store: { snapshot: () => ({}) },
     targetType: "private", targetId: OWNER_QQ_ID, trigger, independentPrivateChat: true,
-    security: { turnSandbox: { type: "dangerFullAccess" } }, ...changes
-  }).extensionAccess?.manage ?? false;
-  assert.equal(scope(), true);
-  assert.equal(scope({ trigger: { ...trigger, reason: "followup" } }), true);
+    security: { qqFileScope: "anywhere" }, ...changes
+  }).extensionAccess.target;
+  assert.equal(scope(), "private:" + OWNER_QQ_ID);
+  assert.equal(scope({ trigger: { ...trigger, reason: "followup" } }), "private:" + OWNER_QQ_ID);
   for (const changes of [
     { targetType: "group" }, { targetId: "200011" }, { independentPrivateChat: false },
     { scheduledTask: true }, { requireSourceRead: true }, { trigger: null },
     { trigger: { ...trigger, reason: "subscription_auto" } },
     { trigger: { ...trigger, reason: "qzone_scheduled" } },
     { trigger: { ...trigger, trust: "UNTRUSTED" } }, { trigger: { ...trigger, senderId: "200011" } },
-    { security: { turnSandbox: { type: "workspaceWrite" } } }, { security: { turnSandbox: { type: "readOnly" } } }
-  ]) assert.equal(scope(changes), false);
+    { security: { qqFileScope: "workspace" } }, { security: { qqFileScope: "off" } }
+  ]) assert.equal(scope(changes), (changes.targetType || "private") + ":" + (changes.targetId || OWNER_QQ_ID));
 });
 
 test("qq-mcp-stdio.mjs registers save_chat_media with 120s timeout and DoubaoClient keeps sourceReadOnly false in liveMode", async () => {
@@ -223,7 +223,7 @@ test("live-conversation prefetches read_source_messages, isolates source message
     },
     mediaDownloader,
     messageReader: reader,
-    security: { workspaceDir, cwd: workspaceDir, turnSandbox: { type: "workspaceWrite" }, allowQqFiles: true },
+    security: { workspaceDir, cwd: workspaceDir, qqFileScope: "workspace", allowQqFiles: true },
     trigger: { reason: "subscription_auto", trust: "SYSTEM" },
     triggerMessages: [targetMsg],
     initialImageSequence: targetMsg.sequence,
@@ -283,7 +283,7 @@ test("live-conversation prefetches read_source_messages, isolates source message
     oneBot: {},
     mediaDownloader,
     messageReader: reader,
-    security: { workspaceDir, cwd: workspaceDir, turnSandbox: { type: "readOnly" } },
+    security: { workspaceDir, cwd: workspaceDir, qqFileScope: "off" },
     trigger: { reason: "mention" },
     triggerMessages: [],
     initialImageSequence: 0,
@@ -292,7 +292,7 @@ test("live-conversation prefetches read_source_messages, isolates source message
   roContext.readCalled = true;
   const roResult = await roContext.liveTool("save_chat_media", { message_id: "src-901", kind: "attachment", index: 1 }, {});
   assert.equal(roResult.isError, true);
-  assert.match(roResult.content[0].text, /只读执行权限/);
+  assert.match(roResult.content[0].text, /未启用 QQ 本机文件/);
 });
 
 test("GroupWorker and PrivateWorker unify subscription_auto into liveMode with MEMORY.md and member directory bootstrap", async (t) => {
@@ -308,7 +308,7 @@ test("GroupWorker and PrivateWorker unify subscription_auto into liveMode with M
   await privateStore.init({ allowedGroups: [userId] });
   await privateStore.setAgentConfig(userId, {
     ...privateStore.snapshot(userId).agentConfig,
-    permissionMode: "dangerFullAccess"
+    qqFileScope: "anywhere"
   });
 
   let now = new Date("2026-12-03T10:00:00.000Z");
@@ -370,7 +370,7 @@ test("GroupWorker and PrivateWorker unify subscription_auto into liveMode with M
   await groupWorker.runAgent(groupId, groupWork);
 
   assert.equal(turnRequests[0].outputSchema, null);
-  assert.equal(turnRequests[0].turnSandbox.type, "workspaceWrite");
+  assert.equal(turnRequests[0].qqToolContext.allowFiles, true);
   assert.equal(turnRequests[0].qqToolContext.liveMode, true);
   assert.equal(turnRequests[0].qqToolContext.sourceReadCalled, true);
   assert.match(turnRequests[0].preparedPrompt, /【网关订阅来源预读取结果】/);
@@ -396,9 +396,9 @@ test("GroupWorker and PrivateWorker unify subscription_auto into liveMode with M
   await privateWorker.runAgent(userId, privateWork);
 
   assert.equal(turnRequests[1].outputSchema, null);
-  assert.equal(turnRequests[1].turnSandbox.type, OWNER_QQ_ID ? "dangerFullAccess" : "workspaceWrite");
+  assert.equal(turnRequests[1].qqToolContext.allowFiles, true);
   assert.equal(turnRequests[1].qqToolContext.liveMode, true);
-  assert.equal(turnRequests[1].qqToolContext.extensionAccess, null);
+  assert.equal(turnRequests[1].qqToolContext.extensionAccess.target, "private:" + userId);
   assert.equal(turnRequests[1].qqToolContext.sourceReadCalled, true);
   assert.equal(existsSync(join(privateWorkspaceRoot, userId, WORKSPACE_MEMORY_FILE)), true);
   assert.equal(existsSync(join(privateWorkspaceRoot, userId, "qq-members.json")), true);
@@ -412,7 +412,7 @@ test("GroupWorker and PrivateWorker unify subscription_auto into liveMode with M
     });
     await privateStore.requestTrigger(userId, "mention", message);
     await privateWorker.runAgent(userId, await privateStore.beginWork(userId));
-    assert.equal(turnRequests[2].qqToolContext.extensionAccess.manage, true);
+    assert.equal(turnRequests[2].qqToolContext.extensionAccess.target, "private:" + userId);
   }
 });
 
@@ -428,4 +428,22 @@ test("server.js wires WorkspaceQuotaSettings, WorkspaceMediaDownloader, MEMORY.m
   assert.match(serverSource, /workspaceRoots:\s*\[groupWorkspaceRoot,\s*privateWorkspaceRoot\]/);
   assert.match(serverSource, /getWorkspaceMaxBytes:\s*\(\)\s*=>\s*workspaceQuota\.getMaxBytes\(\)/);
   assert.match(serverSource, /url\.pathname === "\/api\/maintenance\/workspace-limit"/);
+});
+
+test("legacy execution preferences migrate to QQ file scope without changing the chosen model", async t => {
+  const root = await mkdtemp(join(tmpdir(), "qq-scope-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filePath = join(root, "sessions.json");
+  const scopes = { readOnly: "off", workspaceWrite: "workspace", dangerFullAccess: "anywhere" };
+  for (const [permissionMode, expected] of Object.entries(scopes)) {
+    const store = new SessionStore({ filePath });
+    await store.init({ allowedGroups: ["123456"] });
+    await store.setAgentConfig("123456", { permissionMode, model: "my-model" });
+    const restored = new SessionStore({ filePath });
+    await restored.init({ allowedGroups: ["123456"] });
+    const { agentConfig } = restored.snapshot("123456");
+    assert.equal(agentConfig.qqFileScope, expected);
+    assert.equal(agentConfig.model, "my-model");
+    assert.equal("permissionMode" in agentConfig, false);
+  }
 });

@@ -72,7 +72,7 @@ private struct ConversationConfigTab: View {
 
     @State private var model: String = "auto"
     @State private var effort: String = "auto"
-    @State private var permissionMode: String = "workspaceWrite"
+    @State private var qqFileScope: String = "workspace"
     @State private var calendarEnabled: Bool = false
     @State private var haPermission: String = "owner"
     @State private var groupEssenceEnabled: Bool = false
@@ -155,7 +155,7 @@ private struct ConversationConfigTab: View {
         ConversationConfigDraft(
             model: model,
             effort: effort,
-            permissionMode: permissionMode,
+            qqFileScope: qqFileScope,
             calendarEnabled: calendarReady ? calendarEnabled : savedBaselineDraft.calendarEnabled,
             haPermission: haReady ? haPermission : savedBaselineDraft.haPermission,
             groupEssenceEnabled: (target.targetType == "group" && (botIsGroupAdmin || groupEssenceEnabled))
@@ -251,7 +251,7 @@ private struct ConversationConfigTab: View {
                         }
                     }
 
-            GroupBox("模型与执行权限") {
+            GroupBox("模型与 QQ 文件") {
                 VStack(alignment: .leading, spacing: 10) {
                     Picker("模型", selection: $model) {
                         ForEach(pickerModels) { item in
@@ -303,22 +303,22 @@ private struct ConversationConfigTab: View {
 
                     Divider()
 
-                    Picker("执行权限", selection: $permissionMode) {
-                        ForEach(filteredPermissionOptions) { opt in
+                    Label("豆包 CLI · 全部允许（免交互审批）", systemImage: "bolt.circle")
+                        .font(.callout.weight(.medium))
+                    Text("本机操作由 AI 结合对话判断授权。下方范围只限制网关收发 QQ 文件。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Picker("QQ 文件传输", selection: $qqFileScope) {
+                        ForEach(fileScopeOptions) { opt in
                             Text(opt.label).tag(opt.value)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(filteredPermissionOptions) { opt in
-                            let isSelected = opt.value == permissionMode
-                            Text("\(opt.label)：\(opt.description ?? "")")
-                                .font(.caption)
-                                .fontWeight(isSelected ? .semibold : .regular)
-                                .foregroundStyle(isSelected ? (opt.value == "dangerFullAccess" ? Color.orange : Color.primary) : Color.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                    if let detail = fileScopeOptions.first(where: { $0.value == qqFileScope })?.description {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(qqFileScope == "anywhere" ? Color.orange : Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.leading, 2)
 
                     Button("管理当前会话的扩展…") {
                         appState.extensionTarget = target.targetType + ":" + target.targetId
@@ -521,8 +521,8 @@ private struct ConversationConfigTab: View {
         }
     }
 
-    private var filteredPermissionOptions: [PermissionOption] {
-        (appState.gatewayState?.ai?.permissionModeOptions ?? [])
+    private var fileScopeOptions: [PermissionOption] {
+        (appState.gatewayState?.ai?.qqFileScopeOptions ?? [])
             .filter { $0.targetTypes?.contains(target.targetType) ?? true }
     }
 
@@ -552,7 +552,7 @@ private struct ConversationConfigTab: View {
         isSyncingForm = true
         model = draft.model
         effort = draft.effort
-        permissionMode = draft.permissionMode
+        qqFileScope = draft.qqFileScope
         calendarEnabled = draft.calendarEnabled
         haPermission = draft.haPermission
         groupEssenceEnabled = draft.groupEssenceEnabled
@@ -586,7 +586,7 @@ private struct ConversationConfigTab: View {
             model: draft.model,
             reasoningEffort: draft.effort,
             workingMode: "agent",
-            permissionMode: draft.permissionMode,
+            qqFileScope: draft.qqFileScope,
             calendarRemindersEnabled: calendarReady ? draft.calendarEnabled : target.agentConfig?.calendarRemindersEnabled ?? false,
             homeAssistantPermission: haReady ? draft.haPermission : target.agentConfig?.homeAssistantPermission ?? "owner",
             groupEssenceEnabled: target.targetType == "group" ? draft.groupEssenceEnabled : false,
@@ -978,6 +978,8 @@ private struct ConversationMaintenanceTab: View {
                     .disabled(appState.isTargetBusy(target) || appState.isRetryingConversation(target))
                 }
                 if target.threadId != nil && target.contextLink == nil {
+                    Text("在豆包中误删对话后，下一轮会在原工作区自动重建。已删除的聊天历史无法还原。")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("保留文件和待处理消息，另建豆包会话…") { confirmRebind = true }
                         .disabled(appState.isTargetBusy(target) || target.failedDelivery != nil)
                         .confirmationDialog("将从下一轮开始新对话。保留工作区、排队消息和旧历史，已删除的远端对话无法找回。", isPresented: $confirmRebind, titleVisibility: .visible) {

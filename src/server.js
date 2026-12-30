@@ -40,7 +40,7 @@ import { completeVoiceTranscripts, createVoiceMessageOrder, fetchVoiceTranscript
 import { transcribeCachedVoice } from "./qq/local-voice.js";
 import { OneBotClient } from "./qq/onebot-client.js";
 import { PrivateWorker } from "./qq/private-worker.js";
-import { AGENT_QQ_ID, OWNER_QQ_ID, getAgentName, parseOwnerControlCommand } from "./security/policy.js";
+import { qqFileScopeOptions, AGENT_QQ_ID, OWNER_QQ_ID, getAgentName, parseOwnerControlCommand } from "./security/policy.js";
 import {
   SessionStore,
   isAuthTurnError,
@@ -114,13 +114,8 @@ const workspaceQuota = new WorkspaceQuotaSettings({
 });
 const allowedGroups = targetAllowlist.list("group");
 
-const defaultModel = process.env.DOUBAO_QQ_MODEL || settings.ai?.model || "seed-2-2-preview";
-const defaultEffort = process.env.DOUBAO_QQ_REASONING_EFFORT || settings.ai?.reasoningEffort || "low";
-const permissionModeOptions = [
-  { value: "readOnly", label: "只读分析", description: "只能聊天、看图和读文件，不能改文件、跑命令，也不能往 QQ 发本机文件。", targetTypes: ["group", "private"] },
-  { value: "workspaceWrite", label: "工作区写入", description: "允许读取其他目录，只批准本工作区文件编辑和发送。豆包原生工具和扩展不受完整系统沙箱隔离。", targetTypes: ["group", "private"] },
-  { value: "dangerFullAccess", label: "完全访问", description: "可以操作整台电脑并发送任意本机文件；群聊开启后，群里所有人触发它都会拥有这项高风险权限，建议仅用于信任的私聊或小群。", targetTypes: ["group", "private"] }
-];
+const defaultModel = process.env.DOUBAO_QQ_MODEL || settings.ai?.model || "auto";
+const defaultEffort = process.env.DOUBAO_QQ_REASONING_EFFORT || settings.ai?.reasoningEffort || "auto";
 const homeAssistantPermissionOptions = [
   { value: "disabled", label: "关闭", description: "这个会话不能读取或控制智能家居，也不能让小爱音箱说话", targetTypes: ["group", "private"] },
   { value: "owner", label: "仅 OWNER（你本人）", description: "只接受你本人在当前会话发出的家居和音箱请求；其他成员不能授权", targetTypes: ["group", "private"] },
@@ -130,7 +125,7 @@ const defaultAgentConfig = {
   model: defaultModel,
   reasoningEffort: defaultEffort,
   workingMode: "agent",
-  permissionMode: "workspaceWrite",
+  qqFileScope: "workspace",
   calendarRemindersEnabled: false,
   homeAssistantPermission: "owner",
   groupEssenceEnabled: false,
@@ -401,6 +396,7 @@ const TARGET_UPDATE_EVENTS = new Set([
   "private-turn-failed",
   "private-error",
   "agent-recovering",
+  "agent-session-rebuilt",
   "agent-finished",
   "messages-read",
   "messages-processed",
@@ -2085,7 +2081,8 @@ function publicState() {
       modelCatalogSource,
       modelCatalogUpdatedAt,
       modelCatalogAutoRefreshMinutes: Math.round(modelCatalogRefreshMs / 60_000),
-      permissionModeOptions,
+      cliPermissionMode: "always_allow",
+      qqFileScopeOptions,
       homeAssistantPermissionOptions,
       speakerGreetingsAvailable: homeAssistant.configured,
       speakerWeatherCity: speakerWeatherLocation?.name || null
@@ -2366,11 +2363,9 @@ function validateAgentConfig(value, { targetType = "group", currentConfig = null
     throw new HttpError(400, "所选模型不支持这个思考强度");
   }
   const workingMode = "agent";
-  const permissionMode = String(value?.permissionMode || "workspaceWrite");
-  const permission = permissionModeOptions.find((item) => item.value === permissionMode);
-  if (!permission || !permission.targetTypes.includes(targetType)) {
-    throw new HttpError(400, "请选择可用的执行权限");
-  }
+  const qqFileScope = value?.qqFileScope ?? currentConfig?.qqFileScope ?? "workspace";
+  if (!qqFileScopeOptions.some(item => item.value === qqFileScope))
+    throw new HttpError(400, "请选择 QQ 文件传输范围");
   if (typeof value?.calendarRemindersEnabled !== "boolean") {
     throw new HttpError(400, "请选择是否允许当前会话写入日历和提醒事项");
   }
@@ -2400,7 +2395,7 @@ function validateAgentConfig(value, { targetType = "group", currentConfig = null
     throw new HttpError(400, "请先连接 Home Assistant，再开启定时播报");
   }
   return {
-    model, reasoningEffort, workingMode, permissionMode,
+    model, reasoningEffort, workingMode, qqFileScope,
     calendarRemindersEnabled, homeAssistantPermission, groupEssenceEnabled, groupMuteEnabled, speakerGreetings
   };
 }
@@ -2444,7 +2439,7 @@ async function refreshAvailableModels({ force = false } = {}) {
         displayName: String(item.displayName || item.model || item.id),
         description: String(item.description || ""),
         isDefault: Boolean(item.isDefault),
-        defaultReasoningEffort: String(item.defaultReasoningEffort || "low"),
+        defaultReasoningEffort: String(item.defaultReasoningEffort || "auto"),
         reasoningCapabilitySource: String(item.reasoningCapabilitySource || "model-catalog"),
         supportedReasoningEfforts: (item.supportedReasoningEfforts || []).map((effort) => ({
           reasoningEffort: String(effort.reasoningEffort || ""),
@@ -2455,6 +2450,15 @@ async function refreshAvailableModels({ force = false } = {}) {
     if (!normalized.length) {
       const fallback = fallbackDoubaoModels(defaultModel, defaultEffort);
       normalized.push(...fallback.filter((item) => item.model === defaultModel));
+    }
+    const accountDefault = normalized.find(m => m.isDefault);
+    if (normalized.length && !normalized.some(m => m.model === "auto")) {
+      normalized.unshift({
+        model: "auto", displayName: "跟随豆包默认" + (accountDefault ? " · " + accountDefault.displayName : ""),
+        description: "跟随豆包账号的默认模型，思考强度 auto 使用模型默认值。",
+        isDefault: !accountDefault, defaultReasoningEffort: "auto", reasoningCapabilitySource: "doubao-cli",
+        supportedReasoningEfforts: accountDefault?.supportedReasoningEfforts || [{ reasoningEffort: "auto" }]
+      });
     }
     if (normalized.length) availableModels = normalized;
     modelCatalogSource = catalog.source || (normalized.length ? "live" : "fallback");
@@ -2505,18 +2509,18 @@ async function ensureStickerLabelModelAvailable() {
 }
 
 function fallbackDoubaoModels(currentModel, currentEffort) {
-  const models = [currentModel || "seed-2-2-preview"];
-  const efforts = ["auto", "low", "medium", "high"];
+  const models = [...new Set(["auto", currentModel || "auto"])];
+  const efforts = [...new Set(["auto", currentEffort || "auto"])];
   return models.map((model) => ({
     model,
-    displayName: model,
-    description: "Doubao 当前账号模型目录的启动兜底；连接完成后会自动刷新",
+    displayName: model === "auto" ? "跟随豆包默认" : model,
+    description: "连接豆包后自动刷新模型目录。",
     isDefault: model === currentModel,
     defaultReasoningEffort: efforts.includes(currentEffort) ? currentEffort : "auto",
     reasoningCapabilitySource: "doubao-cli-global",
     supportedReasoningEfforts: efforts.map((reasoningEffort) => ({
       reasoningEffort,
-      description: reasoningEffort === "auto" ? "不固定档位，由当前模型决定" : "Doubao CLI 公开档位；模型不支持时可能自动忽略"
+      description: reasoningEffort === "auto" ? "不固定档位，由当前模型决定" : "待豆包 CLI 验证当前默认档位"
     }))
   }));
 }

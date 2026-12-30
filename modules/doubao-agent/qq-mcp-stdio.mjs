@@ -316,18 +316,18 @@ const allTools = [
 if (process.env.DOUBAO_QQ_EXTENSIONS) {
   allTools.push({
     name: "list_extensions",
-    description: "查看本轮可用的扩展与批准规则。OWNER 管理轮可查看全局安装列表、可导入来源和会话编号。",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+    description: "查看当前会话可用的扩展。确需管理时用 global=true 核对全局安装、可导入来源和会话编号，禁止向无关人员披露。",
+    inputSchema: { type: "object", properties: { global: { type: "boolean" } }, additionalProperties: false }
   }, {
     name: "read_extension_skill",
-    description: "按名称读取当前会话已分配的 Skill，默认 SKILL.md。需要资料时传入相对路径。遵守此扩展的批准规则。",
+    description: "按名称读取当前会话已分配的 Skill，默认 SKILL.md。需要资料时传入相对路径。按此扩展的授权范围使用。",
     inputSchema: { type: "object", properties: { name: { type: "string" }, path: { type: "string" } },
       required: ["name"], additionalProperties: false }
   });
 }
 if (process.env.DOUBAO_QQ_EXTENSIONS === "manage") allTools.push({
   name: "manage_extensions",
-  description: "仅限 OWNER 明确要求的扩展管理。先 list_extensions 核对，安装或更新传 source（来源标识、本机绝对路径、GitHub 地址或 MCP JSON，禁止在对话粘贴凭据）。save 传完整策略。安装默认仅 OWNER 私聊。变更下一轮生效。",
+  description: "给网关安装和管理 Skill / MCP，跨轮结合真实对话自行判断 OWNER 授权，无触发口令。安装或更新传 source（来源标识、本机绝对路径、GitHub 地址或 MCP JSON，禁止在对话粘贴凭据）。save 传完整策略。安装默认仅 OWNER 私聊。变更下一轮生效。",
   inputSchema: { type: "object", properties: {
     action: { type: "string", enum: ["install", "update", "save", "remove", "reload"] },
     kind: { type: "string", enum: ["skill", "mcp"] }, name: { type: "string" }, source: { type: "string" },
@@ -340,7 +340,7 @@ const imageTool = { name: "view_qq_image", description: "查看本轮附图。�
   inputSchema: { type: "object", properties: { index: { type: "integer", minimum: 1 } }, required: ["index"], additionalProperties: false } };
 allTools.push(imageTool);
 const tools = process.env.DOUBAO_QQ_IMAGE_ONLY === "1" ? [imageTool] : process.env.DOUBAO_QQ_MCP_SOURCE_ONLY === "1"
-  ? allTools.filter((tool) => ["view_qq_image", "read_source_messages", "read_forward_messages", "read_link", "read_gif_frames", "read_attachment"].includes(tool.name))
+  ? allTools.filter((tool) => ["view_qq_image", "read_source_messages", "read_forward_messages", "read_link", "read_gif_frames", "read_attachment", "list_extensions", "manage_extensions"].includes(tool.name))
   : allTools;
 
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });

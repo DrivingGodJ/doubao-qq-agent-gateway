@@ -49,7 +49,7 @@ public struct AgentConfig: Codable, Equatable, Sendable {
     public var model: String?
     public var reasoningEffort: String?
     public var workingMode: String?
-    public var permissionMode: String?
+    public var qqFileScope: String?
     public var calendarRemindersEnabled: Bool?
     public var homeAssistantPermission: String?
     public var groupEssenceEnabled: Bool?
@@ -60,7 +60,7 @@ public struct AgentConfig: Codable, Equatable, Sendable {
         model: String? = nil,
         reasoningEffort: String? = nil,
         workingMode: String? = "agent",
-        permissionMode: String? = "workspaceWrite",
+        qqFileScope: String? = "workspace",
         calendarRemindersEnabled: Bool? = false,
         homeAssistantPermission: String? = "owner",
         groupEssenceEnabled: Bool? = false,
@@ -70,7 +70,7 @@ public struct AgentConfig: Codable, Equatable, Sendable {
         self.model = model
         self.reasoningEffort = reasoningEffort
         self.workingMode = workingMode
-        self.permissionMode = permissionMode
+        self.qqFileScope = qqFileScope
         self.calendarRemindersEnabled = calendarRemindersEnabled
         self.homeAssistantPermission = homeAssistantPermission
         self.groupEssenceEnabled = groupEssenceEnabled
@@ -466,7 +466,7 @@ public struct AvailableFriendCandidate: Codable, Equatable, Sendable, Identifiab
 public struct ConversationConfigDraft: Equatable, Sendable {
     public var model: String
     public var effort: String
-    public var permissionMode: String
+    public var qqFileScope: String
     public var calendarEnabled: Bool
     public var haPermission: String
     public var groupEssenceEnabled: Bool
@@ -476,7 +476,7 @@ public struct ConversationConfigDraft: Equatable, Sendable {
     public init(
         model: String,
         effort: String,
-        permissionMode: String,
+        qqFileScope: String,
         calendarEnabled: Bool,
         haPermission: String,
         groupEssenceEnabled: Bool,
@@ -485,7 +485,7 @@ public struct ConversationConfigDraft: Equatable, Sendable {
     ) {
         self.model = model
         self.effort = effort
-        self.permissionMode = permissionMode
+        self.qqFileScope = qqFileScope
         self.calendarEnabled = calendarEnabled
         self.haPermission = haPermission
         self.groupEssenceEnabled = groupEssenceEnabled
@@ -498,7 +498,7 @@ public struct ConversationConfigDraft: Equatable, Sendable {
         self.init(
             model: cfg.model ?? aiDefaults?.model ?? "auto",
             effort: cfg.reasoningEffort ?? aiDefaults?.reasoningEffort ?? "auto",
-            permissionMode: cfg.permissionMode ?? "workspaceWrite",
+            qqFileScope: cfg.qqFileScope ?? "workspace",
             calendarEnabled: cfg.calendarRemindersEnabled ?? false,
             haPermission: cfg.homeAssistantPermission ?? "owner",
             groupEssenceEnabled: cfg.groupEssenceEnabled ?? false,
@@ -524,7 +524,7 @@ public struct ConversationConfigDraft: Equatable, Sendable {
         isSharedPrivate: Bool,
         isGroup: Bool
     ) -> Bool {
-        if permissionMode != baseline.permissionMode
+        if qqFileScope != baseline.qqFileScope
             || calendarEnabled != baseline.calendarEnabled
             || haPermission != baseline.haPermission
             || Self.normalizedGreetings(greetings) != Self.normalizedGreetings(baseline.greetings)

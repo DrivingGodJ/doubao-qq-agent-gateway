@@ -6,7 +6,7 @@ export function extensionPanel(api, escape) {
   const option = (id, label, current) => `<option value="${escape(id)}" ${current === id ? "selected" : ""}>${escape(label)}</option>`;
   const label = t => escape(t.label + " · " + t.id);
   const includes = i => i.scope === "all" || (i.scope === "include") === i.targets.includes(target);
-  const rule = i => i.enabled ? (i.approval === "owner" ? "仅 OWNER 批准" : "所有人可用") : "已停用";
+  const rule = i => i.enabled ? (i.approval === "owner" ? "仅 OWNER 授权" : "所有人可用") : "已停用";
 
   async function load(command) {
     if (loading) return;
@@ -16,7 +16,7 @@ export function extensionPanel(api, escape) {
     try {
       data = await api("/api/extensions", command ? { method: "POST", body: JSON.stringify(command) } : {});
       render();
-      notice.textContent = command ? "已保存，下一轮自动生效。" : "使用批准由 Agent 结合对话判断。只安装可信来源，新装默认仅 OWNER 私聊可用。";
+      notice.textContent = command ? "已保存，下一轮自动生效。" : "由 AI 结合对话判断管理和使用授权。只安装可信来源，新装默认仅 OWNER 私聊可用。";
     } catch (error) {
       notice.classList.add("error");
       notice.textContent = error.message;
@@ -43,7 +43,7 @@ export function extensionPanel(api, escape) {
         <form data-item="${data.items.indexOf(i)}" autocomplete="off">
           <p class="field-note">${escape(i.detail)}</p>
           <label><input name="enabled" type="checkbox" ${i.enabled ? "checked" : ""}>全局启用</label>
-          <label>使用权限<select name="approval">${option("owner","仅 OWNER 批准",i.approval)}${option("everyone","所有人可用",i.approval)}</select></label>
+          <label>使用权限<select name="approval">${option("owner","仅 OWNER 授权",i.approval)}${option("everyone","所有人可用",i.approval)}</select></label>
           <label>会话范围<select name="scope">${option("all","全部会话",i.scope)}${option("include","仅指定会话",i.scope)}${option("exclude","屏蔽指定会话",i.scope)}</select></label>
           <div class="ext-choices" ${i.scope === "all" ? "hidden" : ""}>${data.targets.map(t => `<label><input name="target" type="checkbox" value="${escape(t.id)}" ${i.targets.includes(t.id) ? "checked" : ""}>${label(t)}</label>`).join("")}</div>
           <div class="ext-actions"><button class="button primary" value="save">保存</button><button class="button ghost" value="reload">重新加载</button><button class="button ghost ext-remove" value="remove">删除扩展</button></div>

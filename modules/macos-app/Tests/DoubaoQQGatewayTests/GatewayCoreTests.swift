@@ -894,7 +894,7 @@ struct GatewayCoreTests {
           "agentConfig": {
             "model": "seed-2-2-preview",
             "reasoningEffort": "auto",
-            "permissionMode": "workspaceWrite",
+            "qqFileScope": "workspace",
             "calendarRemindersEnabled": true,
             "homeAssistantPermission": "owner",
             "groupEssenceEnabled": false,
@@ -934,7 +934,7 @@ struct GatewayCoreTests {
           "agentConfig": {
             "model": "seed-2-2-preview",
             "reasoningEffort": "auto",
-            "permissionMode": "workspaceWrite"
+            "qqFileScope": "workspace"
           }
         }
         """

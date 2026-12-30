@@ -104,13 +104,13 @@ test("prefetch puts scope and switches first and omits empty channel listings an
   f.sharedContexts.setPrivateGroup(A, null);
   f.sharedContexts.setPrivateGroup(B, null);
   const scope = buildMcpTurnPrompt({ sharedSystemInstructions: true,
-    security: { mode: "SHARED_AGENT_RISK_SCOPED", turnSandbox: { type: "workspaceWrite" }, cwd: "/example" } });
+    security: { qqFileScope: "workspace", cwd: "/example" } });
   const prompt = await prepareLiveConversationPrompt(f.context, scope);
   assert.ok(prompt.startsWith(scope + "\n\n【网关预读取结果】"));
   assert.match(prompt, /【本轮状态】.*日历/);
   assert.ok(prompt.indexOf("【本轮状态】") < prompt.indexOf("origin message"));
   assert.ok(prompt.indexOf("origin message") < prompt.indexOf("【当前北京时间】"));
-  assert.equal(prompt.split("SHARED_AGENT_RISK_SCOPED").length, 2);
+  assert.equal(prompt.split("QQ 文件收发限当前工作区").length, 2);
   assert.doesNotMatch(prompt, /权限把关说明|关联渠道新消息状态|尚未关联/);
   assert.match(text(await f.call("read_context_messages")), /尚未关联/);
   await f.append("group", GROUP, "102", "one more message");

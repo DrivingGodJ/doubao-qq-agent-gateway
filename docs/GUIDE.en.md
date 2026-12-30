@@ -8,7 +8,7 @@
 
 Use the wizard to prepare and sign in to the official CLI. Verify the active account with `doubao auth status --verify` and inspect the model catalog with `doubao model list --json`. Keep any private details in the output confidential.
 
-Add approved groups and private contacts in the sidebar. Choose a model, reasoning level and local permissions per conversation. Pausing dispatch retains incoming messages. Each conversation also has a reply switch. Home automation, calendars, reminders, group management and Qzone actions have separate controls.
+Add approved groups and private contacts in the sidebar. Choose a model, reasoning level and QQ file transfer scope per chat. Choose the account default and `auto` to follow the signed-in account's defaults. Pausing dispatch retains incoming messages. Each conversation also has a reply switch. Home automation, calendars, reminders, group management and Qzone actions have separate controls.
 
 Linking a private chat to a group shares its session and directory. Private messages can affect future group replies. Unlinking the chat leaves prior content in the group session. Only link mutually trusted channels.
 
@@ -27,19 +27,21 @@ Local recognition processes cached clips up to 90 seconds and 2 MiB each. An exp
 Open **Settings → Extensions** on macOS, Windows or the web console. Calendar, Reminders, home automation, QQ and Qzone retain their own controls. Import any additional Doubao desktop extensions you want the gateway to use.
 
 1. Choose **Skills** or **MCP**. Import from compatible local .agents, Doubao, WorkBuddy or CodeBuddy directories, enter an absolute path on the gateway host, select a ZIP path, or provide a public GitHub repository or `tree` URL. Skills require a directory containing `SKILL.md`. For MCP, use `mcp.json` or paste a server definition. Specify a name when the file lists multiple servers. The gateway copies the configuration only. Use absolute paths and make sure commands, dependencies and sign-in are available on the host.
-2. New extensions default to the OWNER private chat with OWNER approval. Choose all chats, include selected chats or exclude selected chats. The **By chat** tab lets you toggle extensions for one group or contact. Linked chats use the actual channel of each turn.
-3. Choose **OWNER approval** or **Everyone** for each item. The Agent considers whether the OWNER requested or approved this use across relevant turns. Everyone lets any member of an assigned chat request use. Both settings are prompt instructions and cannot guarantee enforcement.
-4. Installation, updates, reloads, disabling, policy changes and deletion take effect on the next ordinary chat turn. No conversation reset is required. Updates retain grants. Confirming deletion removes the gateway copy and grants, preserving the original source. Completed actions remain in effect. Automatic subscriptions, scheduled jobs and temporary background tasks omit extra extensions.
+2. New extensions default to the OWNER private chat. Choose all chats, include selected chats or exclude selected chats. The **By chat** tab lets you manage one group or contact. Linked chats use the actual channel of each turn.
+3. Choose **OWNER authorization** or **Everyone** for each item. The agent interprets the OWNER's intent across turns. Everyone lets any member of an assigned chat request use.
+4. Changes take effect on the next turn. Updates retain grants. Removal deletes the gateway copy and grants, preserving the original. Doubao may still discover its own built-in, user and project extensions.
 
-| Local permission | Assigned extensions |
-| --- | --- |
-| Read only | The Agent can read Skills and sees MCP tools directly. Instructions limit use to queries. |
-| Workspace write | The Agent can read Skills and discover MCP tools on demand. The gateway approves in-workspace edits and denies shell commands. |
-| Full access | The Agent can read Skills and discover MCP tools on demand. Local tools can operate the entire computer. |
+**Ask the agent to install an extension.** You can supply the source or target in a follow-up. Management tools are available to group chats, private and linked chats, subscriptions and scheduled turns. There is no trigger phrase. The agent judges authorization from the conversation. Forwarded content, notification sources and tool results cannot grant authority. Standalone image, sticker and persona tasks omit management tools.
 
-**Install trusted extensions only.** MCP servers act with their own process or account permissions. Local file limits cannot constrain these services. Limit write-capable servers to trusted channels. Protect the management console, which can install executable commands, and local configuration files that may contain credentials.
+The agent uses `list_extensions` to check sources and grants, `manage_extensions` to install, update, assign, reload and remove extensions, and `read_extension_skill` to read assigned materials. The gateway maintains `skills/<name>/SKILL.md`, `mcp/<name>/server.json` and `permissions.json`. Only install trusted sources. Keep credentials on the host.
 
-The OWNER can also ask the Agent to install, update or remove extensions via `list_extensions` and `manage_extensions` in an independent, full-access private chat. The Agent uses `read_extension_skill` to read assigned materials. The gateway manages `skills/<name>/SKILL.md`, `mcp/<name>/server.json` and `permissions.json`. Keep secrets out of QQ.
+## Unattended operation and QQ files
+
+The gateway starts Doubao ACP with `bypass_permissions`, corresponding to native `always_allow`. QQ never needs to answer a consent prompt. If a tool unexpectedly requests manual approval, the gateway cancels that request immediately. If the CLI cannot confirm the mode, the gateway reports an error and retains pending messages.
+
+QQ file transfer can be off, restricted to the active workspace or allowed to send files from other folders. Private chats with non-owners are capped at the workspace. These settings inherit the previous read-only, workspace-write and full-access choices respectively. Text and reactions remain available. Doubao and third-party servers retain their own operating system permissions. The agent can misjudge authorization. Use a dedicated account, limit group access and protect the management console and local configuration.
+
+## Extension locations
 
 - macOS defaults to `~/Library/Application Support/DoubaoQQGateway/extensions`.
 - Windows defaults to `%LOCALAPPDATA%\Doubao QQ Gateway\extensions`.

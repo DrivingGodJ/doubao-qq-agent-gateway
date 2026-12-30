@@ -165,7 +165,7 @@ public sealed partial class MainWindow
         page.Children.Add(Heading("临时任务共用模型（表情识图与每日筛选）"));
         var models = Picker("共用模型", [], "");
         var note = Muted("");
-        BindModelPicker(models, note, gatewayState.Get("qq").Get("stickers").Get("labeling").Text("model", "seed-2-2-preview"));
+        BindModelPicker(models, note, gatewayState.Get("qq").Get("stickers").Get("labeling").Text("model", "auto"));
         var modelStatus = Body("");
         var refreshModelsButton = ActionButton("刷新模型", modelStatus, async () =>
         {

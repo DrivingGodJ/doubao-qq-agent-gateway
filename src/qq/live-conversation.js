@@ -3,7 +3,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import { handleQqMcpTool } from "./mcp-actions.js";
 import { QQ_FACE_ALIASES } from "./file-directive.js";
-import { AGENT_QQ_ID, OWNER_QQ_ID, sanitizeGroupReply } from "../security/policy.js";
+import { AGENT_QQ_ID, OWNER_QQ_ID, currentPermissionNotice, sanitizeGroupReply } from "../security/policy.js";
 import { formatShanghaiNow, formatSubscriptionContexts } from "../security/subscription-policy.js";
 import { hasLocalVisualImage } from "../security/subscription-input.js";
 import { QqMessageReader, MESSAGE_READER_TOOLS } from "./message-reader.js";
@@ -167,7 +167,7 @@ export function createLiveConversationTools({
   trigger, triggerMessages, security, initialImageSequence, renderMessages,
   pokeSenderId = null, allowedPokeUserIds = [], stickers = [], canRun = () => true,
   readOnlyContextMessages = [], messageReader = new QqMessageReader({ oneBot, mediaDownloader, mediaRoot }), onEvent = () => {},
-  scheduledTask = false, qzoneActions = null, readSharedContext = null, independentPrivateChat = false,
+  scheduledTask = false, qzoneActions = null, readSharedContext = null,
   sourceContexts = [], sourceGroupId = null, sourceReadContent = "", requireSourceRead = false, isSourceRecalled = null,
   humanPacing = false, pacingConfig = DEFAULT_HUMAN_PACING, pacingRandom = Math.random, fetchImpl = fetch
 }) {
@@ -178,15 +178,11 @@ export function createLiveConversationTools({
     ? formatSubscriptionContexts(sourceContexts, { heading: "本轮唯一只读通知来源；必须向当前目标会话总结，不得向来源群发送" })
     : "");
   const effectiveRequireSourceRead = Boolean(requireSourceRead);
-  // Management changes executable code. Usage approval is assessed by the
-  // agent from conversation context, independently of this administrative grant.
-  const manage = independentPrivateChat && targetType === "private" && Boolean(OWNER_QQ_ID)
-    && String(targetId) === OWNER_QQ_ID && String(trigger?.senderId) === OWNER_QQ_ID
-    && trigger?.trust === "OWNER" && ["mention", "followup"].includes(trigger.reason)
-    && security?.turnSandbox?.type === "dangerFullAccess";
+  // Always expose management in a real conversation, including a shared
+  // thread, follow-up or scheduled turn. Model instructions govern intent.
   const context = {
     liveMode: true,
-    extensionAccess: scheduledTask || effectiveRequireSourceRead ? null : { target: targetType + ":" + targetId, manage },
+    extensionAccess: { target: targetType + ":" + targetId },
     canRead: () => canRun() && !context.failed && !context.ended,
     targetType,
     allowMessage: true,
@@ -450,7 +446,7 @@ export function createLiveConversationTools({
         oneBot,
         workspaceDir: security?.workspaceDir || security?.cwd || null,
         mediaRoot: mediaRoot ?? messageReader.mediaRoot ?? mediaDownloader?.mediaManager?.rootDir ?? null,
-        canWriteWorkspace: () => ["workspaceWrite", "dangerFullAccess"].includes(String(security?.turnSandbox?.type || "")),
+        canWriteWorkspace: () => Boolean(security?.allowQqFiles && security.workspaceDir),
         isRecalled: (message) => {
           if (!message) return false;
           if (message.fromSubscriptionSource) {
@@ -567,8 +563,8 @@ export function createLiveConversationTools({
         if (homeAssistant && !scheduledTask && !context.requireSourceRead) statusParts.push("家居：按面板");
         header.push(`【本轮状态】${statusParts.join("｜")}`);
         // Regular prefetch already includes the worker's full permission notice.
-        if (!active?.prefetch && !scheduledTask && security?.mode !== "OWNER_AUTHORIZED") {
-          header.push(`【权限把关说明】${security?.mode || "SHARED_AGENT_RISK_SCOPED"} 限本机。QQ 工具另按面板和对话授权，高风险须 OWNER 批准。`);
+        if (!active?.prefetch && !scheduledTask) {
+          header.push(`【权限把关说明】${currentPermissionNotice(security)}`);
         }
       }
       if (firstBlockedMedia >= 0 && readable.length === 0) notes.push("有新图片在本轮启动后到达，尚未作为视觉输入提供；请结束本轮，图片和其后的消息会保留给下一轮。");

@@ -256,13 +256,14 @@ export class DoubaoClient {
           result = { isError: true, content: [{ type: "text", text: "当前 Doubao 会话没有可用的 QQ 轮次。" }] };
         } else if (input.name === "view_qq_image") {
           result = await viewImage(active.imagePaths, input.arguments?.index);
-        } else if (active.qqToolContext?.liveMode) {
+        } else if (active.qqToolContext?.liveMode || (active.extensions &&
+          ["list_extensions", "manage_extensions", "read_extension_skill"].includes(input.name))) {
           this.reportProgress(active, "tool", input.name);
           const run = async () => {
             if (!["read_extension_skill", "list_extensions", "manage_extensions"].includes(input.name))
               return active.qqToolContext.liveTool(input.name, input.arguments || {}, active);
             try {
-              if (!this.extensions || active.cancelRequested || active.qqToolContext.canRead?.() === false)
+              if (!this.extensions || active.cancelRequested || active.qqToolContext?.canRead?.() === false)
                 throw new Error("扩展服务不可用");
               const result = await this.extensions.tool(active.extensions, input.name, input.arguments || {});
               return { content: [{ type: "text", text: JSON.stringify(result) }] };
@@ -276,7 +277,7 @@ export class DoubaoClient {
           this.reportProgress(active, "tool", input.name);
           result = active.qqToolContext.sourceReadCalled
             ? await active.qqToolContext.messageReader.callTool(input.name, input.arguments || {}, {
-                shouldStop: () => active.cancelRequested || active.qqToolContext.canRead?.() === false
+                shouldStop: () => active.cancelRequested || active.qqToolContext?.canRead?.() === false
               })
             : { isError: true, content: [{ type: "text", text: "请先调用 read_source_messages 读取本轮唯一通知来源。" }] };
         } else {
@@ -473,7 +474,6 @@ export class DoubaoClient {
     model = this.model,
     effort = this.effort,
     cwd = null,
-    threadSandbox = "readOnly",
     ephemeral = false
   } = {}) {
     await mkdir(cwd || this.cwd, { recursive: true, mode: 0o700 });
@@ -482,10 +482,7 @@ export class DoubaoClient {
       cwd: cwd || this.cwd,
       model: normalizeModel(model, this.accountModels),
       effort: effort || null,
-      workingMode: "agent",
-      sandbox: threadSandbox,
       ephemeral: Boolean(ephemeral),
-      systemPrompt: ephemeral ? "" : this.systemPrompt,
     });
     const createdThreadId = response?.thread?.id;
     if (!createdThreadId) throw new Error("Doubao bridge did not return a thread id");
@@ -497,7 +494,6 @@ export class DoubaoClient {
   }
 
   async resumeThread(threadId, {
-    threadSandbox = "readOnly",
     model = this.model,
     effort = this.effort,
     cwd = null
@@ -508,9 +504,6 @@ export class DoubaoClient {
         cwd: cwd || this.cwd,
         model: normalizeModel(model, this.accountModels),
         effort: effort || null,
-        threadSandbox,
-        workingMode: "agent",
-        systemPrompt: this.systemPrompt,
       });
     } catch (error) {
       throw new DoubaoResumeError(threadId, error);
@@ -558,9 +551,9 @@ export class DoubaoClient {
   }
 
   async runSingleTurn({
-    groupId, threadId, prompt, imagePaths = [], turnSandbox = { type: "readOnly" },
+    groupId, threadId, prompt, imagePaths = [],
     model = this.model, effort = this.effort,
-    cwd = null, outputSchema = null, qqToolContext = null, onDelta = null,
+    cwd = null, outputSchema = null, qqToolContext = null, extensionTarget = null, onDelta = null,
     prefetchQqMessages = true, refreshClientBeforeTurn = false, turnTimeoutMs = this.timeoutMs,
     recoverySignal = null,
   }) {
@@ -576,7 +569,8 @@ export class DoubaoClient {
     // calls the same scoped reader and advances exactly the same read cutoff;
     // delivery, cleanup and subsequent autonomous MCP reads stay unchanged.
     if (prefetchQqMessages) prompt = await prepareLiveConversationPrompt(qqToolContext, prompt);
-    const extensions = await this.extensions?.turn(qqToolContext, turnSandbox.type);
+    const extensions = await this.extensions?.turn(qqToolContext?.extensionAccess || !extensionTarget
+      ? qqToolContext : { extensionAccess: { target: extensionTarget } });
     if (recoverySignal?.aborted) throw new DoubaoTurnCancelledError();
     this.diagnostics.start(String(threadId), { prompt, model, groupId: String(groupId), imagePaths });
     this.onTurnEvent({ type: "agent-input", threadId: String(threadId), groupId: String(groupId) });
@@ -587,7 +581,6 @@ export class DoubaoClient {
       imagePaths,
       model: normalizeModel(model, this.accountModels),
       effort: effort || null,
-      workingMode: "agent",
       cwd,
       outputSchema,
       refreshClientBeforeTurn: Boolean(refreshClientBeforeTurn),
@@ -597,7 +590,6 @@ export class DoubaoClient {
         revision: extensions.revision, manage: extensions.manage
       } : null,
       systemPrompt: /^(?:sticker-(?:label|prune)|persona-style)-/u.test(String(threadId)) ? "" : this.systemPrompt,
-      turnSandbox,
     }).catch((error) => {
       this.diagnostics.finish(String(threadId), error);
       this.onTurnEvent({ type: "agent-finished", groupId: String(groupId), threadId: String(threadId) });
@@ -915,6 +907,16 @@ export class DoubaoClient {
       try {
         this.onModelsUpdated(message.params || {});
       } catch { /* ignore listener errors */ }
+      return;
+    }
+
+    if (message.method === "turn/rebuilt") {
+      const active = this.activeByTurn.get(String(message.params?.turnId || ""));
+      if (active && active.threadId === message.params.threadId) {
+        this.touchTurn(active);
+        this.onTurnEvent({ type: "agent-session-rebuilt", groupId: active.groupId, threadId: active.threadId,
+          message: "原豆包对话已删除，网关已在原工作区自动重建会话。" });
+      }
       return;
     }
 

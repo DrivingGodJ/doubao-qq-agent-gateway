@@ -234,34 +234,16 @@ public sealed partial class MainWindow
         var model = Picker("模型", [], "");
         var catalogNote = Muted("");
         var effort = Picker("思考强度", [], "");
-        var permission = Picker("执行权限（独立设置）", AiOptions(ai, "permissionModeOptions", kind: target.Kind), config.Text("permissionMode", "workspaceWrite"));
-        var permissionOptions = ai.Get("permissionModeOptions").Items().Where(opt =>
+        var cliInfo = Muted("豆包 CLI · 全部允许（免交互审批）。本机操作由 AI 结合对话判断授权，文件范围只限制网关收发 QQ 文件。");
+        var fileScope = Picker("QQ 文件传输", AiOptions(ai, "qqFileScopeOptions", kind: target.Kind), config.Text("qqFileScope", "workspace"));
+        var fileNote = Muted("");
+        void RefreshFileNote()
         {
-            var types = opt.Get("targetTypes").Items().Select(x => x.ToString()).ToArray();
-            return types.Length == 0 || types.Contains(target.Kind);
-        }).ToList();
-        var permissionGuide = new StackPanel { Spacing = 3, Margin = new Thickness(2, 0, 0, 4) };
-        void RefreshPermissionGuide()
-        {
-            permissionGuide.Children.Clear();
-            var current = Selected(permission);
-            foreach (var opt in permissionOptions)
-            {
-                var value = opt.Text("value");
-                var active = value == current;
-                var line = new TextBlock
-                {
-                    Text = $"{opt.Text("label", value)}：{opt.Text("description")}",
-                    FontSize = 12,
-                    TextWrapping = TextWrapping.Wrap,
-                    FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
-                };
-                if (active && value == "dangerFullAccess") line.Foreground = WindowPalette.WarningText.Brush;
-                else if (!active) line.Foreground = WindowPalette.Muted.Brush;
-                permissionGuide.Children.Add(line);
-            }
+            var selected = Selected(fileScope);
+            fileNote.Text = ai.Get("qqFileScopeOptions").Items().FirstOrDefault(i => i.Text("value") == selected).Text("description");
+            fileNote.Foreground = selected == "anywhere" ? WindowPalette.WarningText.Brush : WindowPalette.Muted.Brush;
         }
-        RefreshPermissionGuide();
+        RefreshFileNote();
         var calendar = SettingToggle("iCloud 日历自动化权限", config.On("calendarRemindersEnabled"));
         var ha = Picker("智能家居与小爱发言权限", AiOptions(ai, "homeAssistantPermissionOptions", kind: target.Kind), config.Text("homeAssistantPermission", "owner"));
         var calendarNote = Muted("请先连接 iCloud 日历。");
@@ -274,15 +256,15 @@ public sealed partial class MainWindow
             var item = gatewayState.Get("ai").Get("availableModels").Items().FirstOrDefault(x => x.Text("model") == Selected(model));
             var options = item.Get("supportedReasoningEfforts").Items().Select(x =>
                 new Choice(x.Text("reasoningEffort", x.ToString()), x.Text("reasoningEffort", x.ToString()))).ToList();
-            var selected = FirstText(choice, item.Text("defaultReasoningEffort", "low"));
-            if (options.Count == 0 || (choice.Length > 0 && !options.Any(x => x.Value == choice)))
-                options.Add(new Choice(selected, selected));
+            var selected = FirstText(choice, item.Text("defaultReasoningEffort", "auto"));
+            if (options.Count == 0) options.Add(new Choice("auto", "auto"));
+            if (!options.Any(x => x.Value == selected)) selected = options[0].Value;
             SetChoices(effort, options, selected);
         }
         BindModelPicker(model, catalogNote, modelConfig.Text("model", ai.Text("model", "auto")),
-            () => SelectEfforts(FirstText(Selected(effort), modelConfig.Text("reasoningEffort", "low"))));
+            () => SelectEfforts(FirstText(Selected(effort), modelConfig.Text("reasoningEffort", "auto"))));
         model.IsEnabled = effort.IsEnabled = !target.Linked;
-        foreach (var control in new UIElement[] { model, catalogNote, effort, permission, permissionGuide, calendar, calendarNote, ha, haNote }) stack.Children.Add(control);
+        foreach (var control in new UIElement[] { model, catalogNote, effort, cliInfo, fileScope, fileNote, calendar, calendarNote, ha, haNote }) stack.Children.Add(control);
         stack.Children.Add(Button("管理当前会话的扩展…", () => OpenSettingsAsync(6, target.Key)));
         if (target.Linked) stack.Children.Add(Muted("模型、思考强度跟随目标群聊。"));
         if (target.Kind == "group")
@@ -350,7 +332,7 @@ public sealed partial class MainWindow
         {
             ["model"] = Selected(model),
             ["reasoningEffort"] = Selected(effort),
-            ["permissionMode"] = Selected(permission),
+            ["qqFileScope"] = Selected(fileScope),
             ["calendarRemindersEnabled"] = calendar.IsOn,
             ["homeAssistantPermission"] = Selected(ha),
             ["groupEssenceEnabled"] = essence.IsOn,
@@ -361,7 +343,7 @@ public sealed partial class MainWindow
         if (parameterDrafts.TryGetValue(target.Key, out var draft))
         {
             foreach (var (picker, key) in new[] { (model, "model"),
-                (permission, "permissionMode"), (ha, "homeAssistantPermission") })
+                (fileScope, "qqFileScope"), (ha, "homeAssistantPermission") })
             {
                 var value = draft.Text(key);
                 var options = ((IEnumerable<Choice>)picker.ItemsSource).ToList();
@@ -369,6 +351,7 @@ public sealed partial class MainWindow
                     options.Add(new Choice(value, value));
                 SetChoices(picker, options, value);
             }
+            RefreshFileNote();
             SelectEfforts(draft.Text("reasoningEffort"));
             calendar.IsOn = draft.On("calendarRemindersEnabled");
             essence.IsOn = draft.On("groupEssenceEnabled");
@@ -386,11 +369,11 @@ public sealed partial class MainWindow
             if (greetingControls.IsEnabled && greetings.Any(x => !System.Text.RegularExpressions.Regex.IsMatch(x.Time.Text.Trim(), "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$") || x.Days.All(d => d.IsChecked != true)))
                 return "请填写 HH:mm，并至少选一天。";
             var pending = ReadParameters();
-            var mode = pending.Text("permissionMode");
+            var mode = pending.Text("qqFileScope");
             var haMode = ha.IsEnabled ? pending.Text("homeAssistantPermission") : saved.Text("homeAssistantPermission");
             var body = new JsonObject
             {
-                ["permissionMode"] = mode, ["calendarRemindersEnabled"] = calendar.IsEnabled ? pending.On("calendarRemindersEnabled") : saved.On("calendarRemindersEnabled"),
+                ["qqFileScope"] = mode, ["calendarRemindersEnabled"] = calendar.IsEnabled ? pending.On("calendarRemindersEnabled") : saved.On("calendarRemindersEnabled"),
                 ["homeAssistantPermission"] = haMode
             };
             if (greetingControls.IsEnabled) body["speakerGreetings"] = pending.Get("speakerGreetings")?.DeepClone();
@@ -409,8 +392,8 @@ public sealed partial class MainWindow
             refreshEditorButtons?.Invoke();
             try
             {
-                if (target.Kind == "group" && mode == "dangerFullAccess" && saved.Text("permissionMode") != mode
-                    && !await ConfirmAsync("开启完全访问？", "群成员可操作本机和发送文件。")) return "";
+                if (target.Kind == "group" && mode == "anywhere" && saved.Text("qqFileScope") != mode
+                    && !await ConfirmAsync("允许发送工作区外的文件？", "群成员可请求网关发送本机其他目录的文件。")) return "";
                 if (target.Kind == "group" && haMode == "group" && saved.Text("homeAssistantPermission") != haMode
                     && !await ConfirmAsync("允许全群控制家居？", "群成员可控制已开放的设备和小爱音箱。")) return "";
                 if (CurrentTarget?.Key != target.Key) return "";
@@ -465,9 +448,9 @@ public sealed partial class MainWindow
             SelectEfforts(Selected(model) == saved.Text("model") ? saved.Text("reasoningEffort") : "");
             markEdited();
         };
-        foreach (var box in new[] { effort, permission, ha }) box.SelectionChanged += (_, _) =>
+        foreach (var box in new[] { effort, fileScope, ha }) box.SelectionChanged += (_, _) =>
         {
-            if (ReferenceEquals(box, permission)) RefreshPermissionGuide();
+            if (ReferenceEquals(box, fileScope)) RefreshFileNote();
             markEdited();
         };
         foreach (var toggle in new[] { calendar, essence, mute }) toggle.Toggled += (_, _) => markEdited();
@@ -606,6 +589,7 @@ public sealed partial class MainWindow
             catch (Exception error) { ShowStatus("读取会话 ID 失败", error.Message, InfoBarSeverity.Error); }
         }));
         stack.Children.Add(TargetButton("重试待处理消息", () => RetryTargetAsync(target), !target.Busy));
+        stack.Children.Add(Muted("在豆包中误删对话后，下一轮会在原工作区自动重建。已删除的聊天历史无法还原。"));
         stack.Children.Add(TargetButton("保留文件另建豆包会话", async () => {
             if (await ConfirmAsync("另建豆包会话", "工作目录与排队消息会保留，下一轮开始使用新的豆包会话。", "确认另建"))
                 await RunWorkspaceActionAsync(target.Route + "/rebind", new { });

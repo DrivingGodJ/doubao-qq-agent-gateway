@@ -7,7 +7,7 @@ import { createLiveConversationTools } from "../src/qq/live-conversation.js";
 import { OneBotClient } from "../src/qq/onebot-client.js";
 import { QzoneCoordinator, normalizeFeeds, normalizeQzoneDetailComments, parseEngagementDecisions, parseQzoneFeedHtml } from "../src/qq/qzone-coordinator.js";
 import { QzoneStore, reconcileLocalBotPosts } from "../src/qq/qzone-store.js";
-import { OWNER_QQ_ID, THREAD_INSTRUCTIONS_REVISION, currentPermissionNotice, gatewaySystemInstructions, isOwnerAuthorizedTrigger, sandboxForTrigger } from "../src/security/policy.js";
+import { OWNER_QQ_ID, THREAD_INSTRUCTIONS_REVISION, currentPermissionNotice, gatewaySystemInstructions, isOwnerAuthorizedTrigger, groupFileAccess } from "../src/security/policy.js";
 import { HomeAssistantClient, homeAssistantRequest } from "../src/automation/home-assistant.js";
 import { SessionStore } from "../src/storage/session-store.js";
 import { normalizeOneBotGroupPoke } from "../src/qq/message-normalizer.js";
@@ -809,7 +809,7 @@ test("get_qzone_msg_detail enrichment & JIT lookup enable top-level (with commen
   }
 });
 
-test("panel + prompt governance: qzone tools, HA optional request_message_id, sandboxForTrigger, and policy revision 30", async () => {
+test("panel + prompt governance: qzone tools, HA optional request_message_id, groupFileAccess, and policy revision 30", async () => {
   const dir = await mkdtemp(join(tmpdir(), "qzone-perm-live-"));
   const fixedNow = new Date("2026-11-24T20:00:00+08:00");
   try {
@@ -874,26 +874,26 @@ test("panel + prompt governance: qzone tools, HA optional request_message_id, sa
       clock: () => fixedNow
     });
 
-    // 1. isOwnerAuthorizedTrigger unlocks OWNER_AUTHORIZED for all non-subscription OWNER triggers
+    // 1. isOwnerAuthorizedTrigger identifies the owner for all non-subscription OWNER triggers
     assert.equal(THREAD_INSTRUCTIONS_REVISION, 30);
     for (const reason of ["mention", "poke", "followup", "control", "retry"]) {
       assert.equal(isOwnerAuthorizedTrigger({ reason, trust: "OWNER" }), true);
-      assert.equal(sandboxForTrigger({ reason, trust: "OWNER" }, { workspaceDir: dir }).mode, "OWNER_AUTHORIZED");
+      assert.equal(groupFileAccess({ reason, trust: "OWNER" }, { workspaceDir: dir }).qqFileScope, "anywhere");
     }
     assert.equal(isOwnerAuthorizedTrigger({ reason: "subscription_auto", trust: "OWNER" }), false);
     assert.equal(isOwnerAuthorizedTrigger({ reason: "mention", trust: "UNTRUSTED" }), false);
 
     // 2. When qzone is provided, allowQzoneFeed & allowQzonePost stay unlocked across poke, followup, and ordinary turns,
-    //    and SHARED_AGENT_RISK_SCOPED emits the non-blocking permission guidance in read_messages.
+    //    and the file guidance is limited to QQ transfers.
     const pokeMsg = await groupStore.appendMessage(normalizeOneBotGroupPoke({
       post_type: "notice", notice_type: "notify", sub_type: "poke", self_id: "100000002",
       group_id: "20001", user_id: OWNER_QQ_ID, target_id: "100000002", notice_id: "8801"
     }));
     await groupStore.requestTrigger("20001", "poke", pokeMsg);
     await groupStore.beginWork("20001");
-    const untrustedSecurity = sandboxForTrigger({ reason: "followup", trust: "UNTRUSTED" }, { workspaceDir: dir });
-    assert.equal(untrustedSecurity.mode, "SHARED_AGENT_RISK_SCOPED");
-    assert.match(currentPermissionNotice(untrustedSecurity), /不限制 QQ 空间、群管理、智能家居与日历/);
+    const untrustedSecurity = groupFileAccess({ reason: "followup", trust: "UNTRUSTED" }, { workspaceDir: dir });
+    assert.equal(untrustedSecurity.qqFileScope, "workspace");
+    assert.match(currentPermissionNotice(untrustedSecurity), /QQ 文件收发限当前工作区/);
     assert.match(gatewaySystemInstructions(), /不按单轮关键词或消息 ID 卡死权限/);
 
     const tools = createLiveConversationTools({
@@ -913,7 +913,7 @@ test("panel + prompt governance: qzone tools, HA optional request_message_id, sa
     const readRes = await tools.liveTool("read_messages", {}, {});
     const readText = readRes.content.map((c) => c.text).join("\n");
     assert.match(readText, /【权限把关说明】/);
-    assert.match(readText, /SHARED_AGENT_RISK_SCOPED/);
+    assert.match(readText, /QQ 文件收发限当前工作区/);
 
     const fPage = await tools.liveTool("read_qzone_feeds", {}, {});
     assert.equal(fPage.isError, false);
@@ -1129,7 +1129,7 @@ test("engageManualFeed allows repeat replies on same replyToCommentId, retries a
       },
       trigger: ownerTrigger,
       triggerMessages: ownerMessages,
-      security: sandboxForTrigger(ownerTrigger, { workspaceDir: dir }),
+      security: groupFileAccess(ownerTrigger, { workspaceDir: dir }),
       initialImageSequence: 1,
       renderMessages: (msgs) => msgs.map((m) => m.text).join("\n")
     });
@@ -1252,7 +1252,7 @@ test("reliable-region page 1 restriction blocks page 2+ across manual, scheduled
       qzone: coordinator,
       trigger: { reason: "mention", trust: "OWNER", senderId: OWNER_QQ_ID },
       triggerMessages: [],
-      security: sandboxForTrigger({ reason: "mention", trust: "OWNER" }, { workspaceDir: dir }),
+      security: groupFileAccess({ reason: "mention", trust: "OWNER" }, { workspaceDir: dir }),
       initialImageSequence: 0,
       renderMessages: (msgs) => msgs.map((m) => m.text).join("\n")
     });

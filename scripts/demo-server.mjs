@@ -1,5 +1,6 @@
 // Real production frontend, entirely synthetic state. Never reads live gateway
 // state, credentials, chat history or media; all mutations are rejected.
+import { qqFileScopeOptions } from "../src/security/policy.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -12,8 +13,8 @@ const msg = (id, name, text, extra = {}) => ({
   text, timestamp: now, displayTime: "12:20:00", trust: "UNTRUSTED",
   senderRole: "member", images: [], attachments: [], ...extra
 });
-const config = { model: "seed-2-2-preview", reasoningEffort: "low",
-  workingMode: "agent", permissionMode: "workspaceWrite", calendarRemindersEnabled: false, homeAssistantPermission: "owner",
+const config = { model: "auto", reasoningEffort: "auto",
+  workingMode: "agent", qqFileScope: "workspace", calendarRemindersEnabled: false, homeAssistantPermission: "owner",
   speakerGreetings: [] };
 const sub = (targetId) => ({ id: "demo-sub-" + targetId, targetType: "group", targetId,
   sourceGroupId: "300000001", sourceGroupName: "课程通知（演示）", mode: "AUTO",
@@ -36,28 +37,21 @@ const state = {
     catchphrases: [{ text: "好", when: "简短确认时按需使用" }],
     promptPreview: "<laodai_persona>\n你是老代。所有会话共用同一份固定人格。\n表达：简短自然，内容较长时按意群分句\n</laodai_persona>"
   },
-  ai: { provider: "doubao-cli-acp", model: "seed-2-2-preview", reasoningEffort: "low",
+  ai: { provider: "doubao-cli-acp", model: "auto", reasoningEffort: "auto",
     speakerGreetingsAvailable: process.env.DEMO_SPEAKER_GREETINGS_AVAILABLE !== "0",
     availableModels: ["auto", "seed-2-2-preview"].map((model) => ({
-      model, displayName: model === "auto" ? "自动选择" : model, defaultReasoningEffort: "low",
+      model, displayName: model === "auto" ? "跟随豆包默认" : model, defaultReasoningEffort: "low",
       reasoningCapabilitySource: "doubao-cli-global",
       supportedReasoningEfforts: ["auto", "low", "medium", "high"].map((reasoningEffort) => ({
         reasoningEffort, description: "由已安装的 Doubao CLI 提供，支持情况依模型而定"
       }))
     })),
-    workModeOptions: [
-      {value:"agent",label:"Agent · 执行任务",description:"按当前权限使用工具并执行任务"}
-    ],
     homeAssistantPermissionOptions: [
       {value:"disabled",label:"关闭",targetTypes:["group","private"],description:"不允许当前会话读取或控制智能家居，也不能让小爱音箱说话"},
       {value:"owner",label:"仅 OWNER（你本人）",targetTypes:["group","private"],description:"只接受你本人在当前会话发出的家居和音箱请求"},
       {value:"group",label:"全群成员",targetTypes:["group"],description:"本群成员都可请求控制已开放的家居设备和小爱音箱"}
     ],
-    permissionModeOptions: [
-      {value:"readOnly",label:"只读",targetTypes:["group","private"],description:"不修改本机文件"},
-      {value:"workspaceWrite",label:"工作区写入",targetTypes:["group","private"],description:"仅当前会话共享工作区"},
-      {value:"dangerFullAccess",label:"完全访问（高风险）",targetTypes:["group","private"],description:"可访问整台电脑，仅对可信会话开启"}
-    ]
+    cliPermissionMode: "always_allow", qqFileScopeOptions
   },
   qq: {
     ownerId: "100000001", activeTargets: ["200000001"],

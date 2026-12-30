@@ -68,7 +68,7 @@ public struct AIStateConfig: Codable, Sendable, Equatable {
     public var modelCatalogSource: String?
     public var modelCatalogUpdatedAt: String?
     public var modelCatalogAutoRefreshMinutes: Int?
-    public var permissionModeOptions: [PermissionOption]?
+    public var qqFileScopeOptions: [PermissionOption]?
     public var homeAssistantPermissionOptions: [PermissionOption]?
     public var speakerGreetingsAvailable: Bool?
     public var speakerWeatherCity: String?

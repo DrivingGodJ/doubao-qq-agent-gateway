@@ -30,7 +30,7 @@ public sealed partial class MainWindow
                 var response = await runtime.ApiAsync("/api/extensions", command);
                 library = JsonNode.Parse(response.GetRawText());
                 Render();
-                status.Text = command is null ? "全局安装，按会话加载。使用批准由 Agent 结合对话判断。" : "已保存，下一轮对话自动生效。";
+                status.Text = command is null ? "全局安装，按会话加载。由 AI 结合对话判断管理和使用授权。" : "已保存，下一轮对话自动生效。";
             }
             catch (Exception error) { status.Text = error.Message; }
             finally { content.IsHitTestVisible = tabs.IsEnabled = true; }
@@ -109,7 +109,7 @@ public sealed partial class MainWindow
                 var revision = item.Text("revision");
                 var box = new StackPanel { Spacing = 8 };
                 var enabled = SettingToggle("全局启用", item.On("enabled"));
-                var approval = Picker("使用权限", (Choice[])[new("owner", "仅 OWNER 批准"), new("everyone", "所有人可用")], item.Text("approval"));
+                var approval = Picker("使用权限", (Choice[])[new("owner", "仅 OWNER 授权"), new("everyone", "所有人可用")], item.Text("approval"));
                 var range = Picker("会话范围", (Choice[])[new("all", "全部会话"), new("include", "仅指定会话"), new("exclude", "屏蔽指定会话")], item.Text("scope"));
                 var checks = new StackPanel { Spacing = 4, Visibility = Selected(range) == "all" ? Visibility.Collapsed : Visibility.Visible };
                 var ids = item.Get("targets").Items().Select(t => t.ToString()).ToHashSet();
@@ -147,7 +147,7 @@ public sealed partial class MainWindow
                 box.Children.Add(Row(save, update, reload, remove));
                 box.Children.Add(confirm);
                 content.Children.Add(new Expander { Header = itemName + " · " +
-                    (!item.On("enabled") ? "已停用" : item.Text("approval") == "owner" ? "仅 OWNER 批准" : "所有人可用"),
+                    (!item.On("enabled") ? "已停用" : item.Text("approval") == "owner" ? "仅 OWNER 授权" : "所有人可用"),
                     Content = box, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
             }
         }

@@ -3,7 +3,7 @@ import { resolve, sep } from "node:path";
 import {
   baseThreadInstructions,
   buildMcpTurnPrompt,
-  constrainConversationSecurity,
+  applyQqFileScope,
   getAgentName,
   parseOwnerControlCommand,
   requireAgentReply,
@@ -26,7 +26,7 @@ import {
   buildAutoSubscriptionPrompt,
   buildPrivateTurnPrompt,
   formatAutomationConfirmations,
-  privateSandbox
+  privateFileAccess
 } from "../security/subscription-policy.js";
 
 export class PrivateWorker {
@@ -329,24 +329,30 @@ export class PrivateWorker {
     }
   }
 
+  async prepareWorkspace(userId, thread) {
+    await ensureWorkspaceMemoryFile(thread.cwd);
+    if (!this.groupMemberDirectory) return;
+    if (thread.store !== this.store)
+      await this.groupMemberDirectory.initGroup(thread.id, thread.session.pendingMessages).catch(() => {});
+    await this.groupMemberDirectory.initPrivate(userId, {
+      displayName: this.targetNameResolver(userId), workspaceDir: thread.cwd
+    }).catch(() => {});
+  }
+
   async performQzoneTurn(userId, prompt, trigger, qqToolContext = null) {
     const thread = this.threadContext(userId);
     let conversation = thread.session;
     const options = thread.options;
     if (thread.cwd) {
-      await mkdir(thread.cwd, { recursive: true });
-      await ensureWorkspaceMemoryFile(thread.cwd);
+      await this.prepareWorkspace(userId, thread);
     }
-    const scheduledSandbox = trigger === "speaker-greeting" ? "readOnly" : qqToolContext && this.agent?.supportsQqMcp
-      ? options.permissionMode
-      : "readOnly";
     let threadId = conversation.threadId;
     if (!threadId) {
-      threadId = await this.agent.startThread({ ...options, cwd: thread.cwd || undefined, workingMode: "agent", threadSandbox: scheduledSandbox });
+      threadId = await this.agent.startThread({ ...options, cwd: thread.cwd || undefined, workingMode: "agent" });
       await thread.store.setThread(thread.id, threadId, { bootstrapComplete: false });
       conversation = thread.store.snapshot(thread.id);
     } else {
-      await this.agent.resumeThread(threadId, { ...options, cwd: thread.cwd || undefined, workingMode: "agent", threadSandbox: scheduledSandbox });
+      await this.agent.resumeThread(threadId, { ...options, cwd: thread.cwd || undefined, workingMode: "agent" });
     }
     const includeBase = !conversation.bootstrapComplete || conversation.bootstrapRevision !== THREAD_INSTRUCTIONS_REVISION;
     let qzonePrompt = [
@@ -371,8 +377,8 @@ export class PrivateWorker {
         prompt: qzonePrompt,
         imagePaths: [], model: options.model, effort: options.effort,
         workingMode: "agent", cwd: thread.cwd || undefined,
-        qqToolContext: qqToolContext || (trigger === "qzone-post" ? { targetType: "private", allowQzonePost: true, scheduledQzonePost: true } : null),
-        turnSandbox: { type: scheduledSandbox }
+        extensionTarget: "private:" + userId,
+        qqToolContext: qqToolContext || (trigger === "qzone-post" ? { targetType: "private", allowQzonePost: true, scheduledQzonePost: true } : null)
       });
       await this.markThreadBootstrap(userId);
       this.setLive(userId, { status: "idle", threadId, trigger: null, text: "", error: null });
@@ -387,7 +393,7 @@ export class PrivateWorker {
   createScheduledToolContext(userId, qzoneActions) {
     const conversation = this.store.snapshot(userId);
     const trigger = { reason: "qzone_scheduled", trust: "SYSTEM" };
-    const security = constrainConversationSecurity(privateSandbox(userId, trigger), optionsForConversation(conversation));
+    const security = applyQqFileScope(privateFileAccess(userId, trigger), optionsForConversation(conversation));
     return createLiveConversationTools({
       store: this.store, targetId: userId, targetType: "private", oneBot: this.oneBot,
       fileManager: this.fileManager, mediaDownloader: this.mediaDownloader, stickerManager: this.stickerManager, qzone: this.qzone, automationClient: this.automationClient,
@@ -439,20 +445,11 @@ export class PrivateWorker {
       const useMcpRead = this.agent.supportsQqMcp === true;
       const legacyAutoMode = autoSubscriptionTurn && !useMcpRead;
       const turnOptions = agentOptions;
-      const security = constrainConversationSecurity(privateSandbox(userId, work.trigger, { workspaceDir: thread.cwd }), agentOptions);
+      const security = applyQqFileScope(privateFileAccess(userId, work.trigger, { workspaceDir: thread.cwd }), agentOptions);
       const threadCwd = thread.cwd || security.cwd;
-      if (thread.cwd) {
-      await mkdir(thread.cwd, { recursive: true });
-      await ensureWorkspaceMemoryFile(thread.cwd);
-      if (this.groupMemberDirectory) {
-        await this.groupMemberDirectory.initPrivate(userId, {
-          displayName: this.targetNameResolver(userId),
-          workspaceDir: thread.cwd
-        }).catch(() => {});
-      }
-    }
+      if (thread.cwd) await this.prepareWorkspace(userId, thread);
       if (!threadId) {
-        threadId = await this.agent.startThread({ ...turnOptions, cwd: threadCwd, threadSandbox: security.threadSandbox });
+        threadId = await this.agent.startThread({ ...turnOptions, cwd: threadCwd });
         await thread.store.setThread(thread.id, threadId, { bootstrapComplete: false });
         session = thread.store.snapshot(thread.id);
         this.onEvent({ type: "private-thread-created", userId, threadId, at: new Date().toISOString() });
@@ -467,7 +464,6 @@ export class PrivateWorker {
 
       const includeBaseInstructions = !session.bootstrapComplete
         || session.bootstrapRevision !== THREAD_INSTRUCTIONS_REVISION;
-      // Read-only limits local filesystem access, not the gateway's scoped QQ MCP.
       const inputMessages = useMcpRead
         ? work.messages.filter((message) => !message.readAt && Number(message.sequence) > conversationReadSequence(conversation))
         : legacyAutoMode ? work.messages.filter((message) => !message.readAt) : work.messages;
@@ -521,7 +517,6 @@ export class PrivateWorker {
       const imagePaths = uniqueImagePaths([...inputMessages, ...inputContexts.flatMap((context) => context.messages || [])]);
       const qqToolContext = useMcpRead ? createLiveConversationTools({
         store: this.store, targetId: userId, targetType: "private", oneBot: this.oneBot,
-        independentPrivateChat: thread.store === this.store,
         fileManager: this.fileManager, mediaDownloader: this.mediaDownloader, stickerManager: this.stickerManager, qzone: this.qzone, automationClient: this.automationClient,
         homeAssistant: this.homeAssistant,
         readSharedContext: this.readSharedContextFor?.("private", userId),
@@ -569,7 +564,6 @@ export class PrivateWorker {
         workingMode: turnOptions.workingMode,
         outputSchema: legacyAutoMode ? autoSubscriptionOutputSchema(this.automationClient?.calendarOnly) : null,
         qqToolContext,
-        turnSandbox: security.turnSandbox,
         onDelta: (delta, text) => {
           const visibleText = legacyAutoMode ? "正在整理订阅通知…" : text;
           this.setLive(userId, { status: "running", threadId, text: visibleText, updatedAt: new Date().toISOString() });
@@ -872,7 +866,6 @@ export class PrivateWorker {
         imagePaths: [],
         model: agentOptions.model,
         effort: agentOptions.effort,
-        turnSandbox: { type: "readOnly" }
       });
       await this.store.setThread(userId, newThreadId, {
         bootstrapComplete: true,
@@ -951,7 +944,7 @@ function optionsForConversation(conversation) {
     model: conversation.agentConfig?.model || undefined,
     effort: conversation.agentConfig?.reasoningEffort || undefined,
     workingMode: "agent",
-    permissionMode: conversation.agentConfig?.permissionMode || "workspaceWrite",
+    qqFileScope: conversation.agentConfig?.qqFileScope || "workspace",
     calendarRemindersEnabled: conversation.agentConfig?.calendarRemindersEnabled !== false
   };
 }

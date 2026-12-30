@@ -180,7 +180,7 @@
             <button id="inspectorTabBtnDiagnostics" class="inspector-tab" type="button" role="tab" aria-selected="false" data-inspector-tab="diagnostics">诊断</button>
           </div>
           <div class="inspector-scroll">
-            <p id="inspectorEmptyState" class="empty compact" hidden>请在左侧选择一个 Agent 群聊或私聊，即可在此常驻面板配置模型权限、订阅通知、查看诊断并清理会话。</p>
+            <p id="inspectorEmptyState" class="empty compact" hidden>请在左侧选择一个 Agent 群聊或私聊，即可在此常驻面板配置模型与工具、订阅通知、查看诊断并清理会话。</p>
 
             <section id="inspectorPaneConfig" class="inspector-pane" role="tabpanel" aria-labelledby="inspectorTabBtnConfig">
               <div id="agentSettingsDetails" class="inspector-section agent-settings-details">
@@ -212,9 +212,9 @@
                   <label for="agentReasoningEffort">思考强度
                     <select id="agentReasoningEffort" required></select>
                   </label>
-                  <label for="agentPermissionMode">执行权限（独立设置）
-                    <select id="agentPermissionMode" required></select>
-                    <div id="agentPermissionModeGuide" class="permission-mode-guide" aria-live="polite"></div>
+                  <p class="field-note"><strong>豆包 CLI · 全部允许（免交互审批）</strong><br>本机操作由 AI 结合对话判断授权。文件范围只限制网关收发 QQ 文件。</p>
+                  <label for="agentFileScope">QQ 文件传输
+                    <select id="agentFileScope" required></select>
                   </label>
                   <button class="button ghost" id="conversationExtensions" type="button">管理当前会话的扩展</button>
                   <label class="settings-switch" for="agentCalendarRemindersEnabled">
@@ -223,7 +223,7 @@
                   </label>
                   <label for="agentHomeAssistantPermission">智能家居与小爱发言权限
                     <select id="agentHomeAssistantPermission" required></select>
-                    <small class="field-note">独立于本机执行权限。全群成员仅对当前群开放，定时任务和通知内容不能授权家居操作。</small>
+                    <small class="field-note">单独设置。全群成员仅对当前群开放，定时任务和通知内容不能授权家居操作。</small>
                   </label>
                   <fieldset id="groupAdminPermissions" class="speaker-greeting-settings" hidden>
                     <legend>群管理员自主权限 <span id="groupBotRoleBadge" class="inline-count">未检测</span></legend>
@@ -290,6 +290,7 @@
                   <button id="rebindButton" class="button ghost" type="button">保留文件另建豆包会话</button>
                   <button id="resetButton" class="button danger" type="button">新建会话（归档工作区并清空记录）</button>
                 </div>
+                <p class="field-note">在豆包中误删对话后，下一轮会在原工作区自动重建。已删除的聊天历史无法还原。</p>
                 <div class="target-remove-section">
                   <button id="deleteTargetButton" class="button danger full-button" type="button">从网关移除会话</button>
                   <p id="deleteTargetHint" class="field-note">从白名单移出并保留工作目录和豆包历史，不退群、不删好友。</p>

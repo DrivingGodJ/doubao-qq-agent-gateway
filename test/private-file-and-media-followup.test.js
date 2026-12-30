@@ -7,38 +7,37 @@ import { ConversationFollowup } from "../src/qq/conversation-followup.js";
 import { QqFileManager } from "../src/qq/file-manager.js";
 import { QqMediaManager } from "../src/qq/media-manager.js";
 import { OneBotClient } from "../src/qq/onebot-client.js";
-import { OWNER_QQ_ID, constrainConversationSecurity } from "../src/security/policy.js";
-import { privateSandbox } from "../src/security/subscription-policy.js";
+import { OWNER_QQ_ID, applyQqFileScope } from "../src/security/policy.js";
+import { privateFileAccess } from "../src/security/subscription-policy.js";
 import { SessionStore } from "../src/storage/session-store.js";
 
-test("privateSandbox scopes non-OWNER to workspaceWrite when workspaceDir is set and keeps readOnly fallback without it", () => {
+test("private QQ files stay inside the non-owner workspace and are disabled without one", () => {
   const ws = join(tmpdir(), "wb-private-ws");
 
-  const nonOwnerWs = privateSandbox("999999999", { reason: "mention" }, { workspaceDir: ws });
-  assert.equal(nonOwnerWs.turnSandbox.type, "workspaceWrite");
-  assert.deepEqual(nonOwnerWs.turnSandbox.writableRoots, [ws]);
+  const nonOwnerWs = privateFileAccess("999999999", { reason: "mention" }, { workspaceDir: ws });
+  assert.equal(nonOwnerWs.qqFileScope, "workspace");
   assert.equal(nonOwnerWs.cwd, ws);
   assert.equal(nonOwnerWs.workspaceDir, ws);
-  assert.equal(nonOwnerWs.allowSessionFullAccess, false);
+  assert.equal(nonOwnerWs.maySendOutside, false);
   assert.equal(nonOwnerWs.allowQqFiles, true);
   assert.deepEqual(nonOwnerWs.allowedFileRoots, [ws]);
 
-  // Even if session panel asks for dangerFullAccess, non-OWNER cannot elevate beyond workspaceWrite
-  const constrained = constrainConversationSecurity(nonOwnerWs, { permissionMode: "dangerFullAccess" });
-  assert.equal(constrained.turnSandbox.type, "workspaceWrite");
+  // Non-owner private chats remain scoped even when the panel requests external files.
+  const constrained = applyQqFileScope(nonOwnerWs, { qqFileScope: "anywhere" });
+  assert.equal(constrained.qqFileScope, "workspace");
   assert.equal(constrained.allowQqFiles, true);
   assert.deepEqual(constrained.allowedFileRoots, [ws]);
 
-  const nonOwnerNoWs = privateSandbox("999999999", { reason: "mention" });
-  assert.equal(nonOwnerNoWs.turnSandbox.type, "readOnly");
+  const nonOwnerNoWs = privateFileAccess("999999999", { reason: "mention" });
+  assert.equal(nonOwnerNoWs.qqFileScope, "off");
   assert.equal(nonOwnerNoWs.allowQqFiles, false);
   assert.deepEqual(nonOwnerNoWs.allowedFileRoots, []);
 
   if (OWNER_QQ_ID) {
     for (const reason of ["mention", "followup", "subscription_auto"]) {
-      const ownerBox = privateSandbox(OWNER_QQ_ID, { reason }, { workspaceDir: ws });
-      assert.equal(ownerBox.turnSandbox.type, "dangerFullAccess");
-      assert.equal(ownerBox.threadSandbox, "danger-full-access");
+      const ownerBox = privateFileAccess(OWNER_QQ_ID, { reason }, { workspaceDir: ws });
+      assert.equal(ownerBox.qqFileScope, "anywhere");
+      assert.equal(applyQqFileScope(ownerBox, { qqFileScope: "off" }).allowQqFiles, false);
       assert.equal(ownerBox.workspaceDir, ws);
       assert.equal(ownerBox.cwd, ws);
       assert.equal(ownerBox.allowQqFiles, true);

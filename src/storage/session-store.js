@@ -1280,6 +1280,12 @@ function normalizeHomeAssistantAttempts(value, nowMs) {
   return [...entries.values()];
 }
 
+function normalizeQqFileScope(source, defaults) {
+  const old = { readOnly: "off", workspaceWrite: "workspace", dangerFullAccess: "anywhere" };
+  const scope = source.qqFileScope ?? old[source.permissionMode] ?? defaults.qqFileScope ?? old[defaults.permissionMode];
+  return ["off", "workspace", "anywhere"].includes(scope) ? scope : "workspace";
+}
+
 function normalizeAgentConfig(value, fallback = null) {
   const source = value && typeof value === "object" ? value : {};
   const defaults = fallback && typeof fallback === "object" ? fallback : {};
@@ -1288,9 +1294,8 @@ function normalizeAgentConfig(value, fallback = null) {
     model: String(source.model || defaults.model || "").trim() || null,
     reasoningEffort: String(source.reasoningEffort || defaults.reasoningEffort || "").trim() || null,
     workingMode: "agent",
-    permissionMode: ["readOnly", "workspaceWrite", "dangerFullAccess"].includes(String(source.permissionMode || defaults.permissionMode || "workspaceWrite"))
-      ? String(source.permissionMode || defaults.permissionMode || "workspaceWrite")
-      : "workspaceWrite",
+    // Old permissions are used only to migrate the QQ file-transfer boundary.
+    qqFileScope: normalizeQqFileScope(source, defaults),
     calendarRemindersEnabled: source.calendarRemindersEnabled ?? defaults.calendarRemindersEnabled ?? true,
     homeAssistantPermission: ["disabled", "owner", "group"].includes(source.homeAssistantPermission ?? defaults.homeAssistantPermission ?? "owner")
       ? (source.homeAssistantPermission ?? defaults.homeAssistantPermission ?? "owner")

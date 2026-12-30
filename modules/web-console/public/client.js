@@ -21,7 +21,7 @@ const els = Object.fromEntries([
   "hubStatus", "oneBotStatus", "engineStatus", "sessionDetails", "subscriptionDetails", "subscriptionCount", "subscriptionErrorBadge", "subscriptionList",
   "agentSettingsDetails", "agentSettingsSummary", "agentSettingsForm", "agentModel", "agentReasoningEffort",
   "contextLinkForm", "contextLinkGroup", "contextLinkHint", "contextLinkStatus", "contextLinkActions", "discardContextLinkButton", "saveContextLinkButton", "sharedContextInfo",
-  "agentPermissionMode", "agentPermissionModeGuide", "agentCalendarRemindersEnabled", "agentHomeAssistantPermission",
+  "agentFileScope", "agentCalendarRemindersEnabled", "agentHomeAssistantPermission",
   "groupAdminPermissions", "groupBotRoleBadge", "agentGroupEssenceEnabled", "agentGroupMuteEnabled", "groupAdminPermissionsHint",
   "agentModeExplanation",
   "speakerGreetingSettings", "speakerGreetingRows", "addSpeakerGreetingButton", "speakerGreetingsHint",
@@ -800,15 +800,15 @@ function renderAgentSettings(item) {
     model: state?.ai?.model,
     reasoningEffort: state?.ai?.reasoningEffort,
     workingMode: "agent",
-    permissionMode: "workspaceWrite",
+    qqFileScope: "workspace",
     calendarRemindersEnabled: true,
     homeAssistantPermission: "owner",
     speakerGreetings: []
   };
   const modelConfig = data.contextLink ? data.effectiveAgentConfig || config : config;
   const model = modelInfo(modelConfig.model);
-  els.agentSettingsSummary.textContent = `${data.contextLink ? "共享群 · " : ""}${permissionModeLabel(config.permissionMode)} · ${model?.displayName || modelConfig.model || "默认"} · ${effortLabel(modelConfig.reasoningEffort)} · 自动化${config.calendarRemindersEnabled === false ? "关" : "开"}`;
-  const nextSignature = JSON.stringify([item.key, config, modelConfig, data.contextLink, data.botRole, data.isBotGroupAdmin, state?.ai?.availableModels, state?.ai?.modelCatalogSource, state?.ai?.modelCatalogUpdatedAt, state?.ai?.permissionModeOptions, state?.ai?.homeAssistantPermissionOptions]);
+  els.agentSettingsSummary.textContent = `${data.contextLink ? "共享群 · " : ""}${qqFileScopeLabel(config.qqFileScope)} · ${model?.displayName || modelConfig.model || "默认"} · ${effortLabel(modelConfig.reasoningEffort)} · 自动化${config.calendarRemindersEnabled === false ? "关" : "开"}`;
+  const nextSignature = JSON.stringify([item.key, config, modelConfig, data.contextLink, data.botRole, data.isBotGroupAdmin, state?.ai?.availableModels, state?.ai?.modelCatalogSource, state?.ai?.modelCatalogUpdatedAt, state?.ai?.qqFileScopeOptions, state?.ai?.homeAssistantPermissionOptions]);
   const nextContextKey = `${item.key}:${data.contextLink?.groupId || ""}`;
   if ((!settingsDirty || settingsContextKey !== nextContextKey) && settingsSignature !== nextSignature) {
     populateModelOptions(modelConfig.model);
@@ -816,7 +816,7 @@ function renderAgentSettings(item) {
   }
   settingsContextKey = nextContextKey;
   if (!settingsDirty && settingsSignature !== nextSignature) {
-    populatePermissionOptions(config.permissionMode, item.kind);
+    populateFileScopes(config.qqFileScope, item.kind);
     els.agentCalendarRemindersEnabled.checked = config.calendarRemindersEnabled !== false;
     populateHomeAssistantPermissionOptions(config.homeAssistantPermission || "owner", item.kind);
     els.agentGroupEssenceEnabled.checked = config.groupEssenceEnabled === true;
@@ -829,7 +829,7 @@ function renderAgentSettings(item) {
   renderModelCatalogMeta();
   const busy = Boolean(settingsSavingKey === item.key || contextLinkDrafts.get(item.key)?.saving || data.busy || data.activeReply?.running || isSpeakerGreetingBusy(data));
   for (const control of [els.agentModel, els.agentReasoningEffort]) control.disabled = busy || Boolean(data.contextLink);
-  els.agentPermissionMode.disabled = busy;
+  els.agentFileScope.disabled = busy;
   els.agentCalendarRemindersEnabled.disabled = busy;
   els.agentHomeAssistantPermission.disabled = busy;
   const isGroupTarget = item.kind === "group";
@@ -864,8 +864,8 @@ function renderAgentSettings(item) {
   els.agentSettingsHint.textContent = busy
     ? "会话运行中暂不能修改权限；请先立即终止，或等待本轮结束。未保存的选择会保留。"
     : data.contextLink ? "模型、思考强度继承关联群聊，请前往该群更改；下方权限只影响当前私聊。"
-    : item.kind === "group" && els.agentPermissionMode.value === "dangerFullAccess"
-        ? `家居权限保存后立即生效；其他参数下轮生效。当前群的所有成员都能通过${agentName()}操作本机和发送本机文件。`
+    : item.kind === "group" && els.agentFileScope.value === "anywhere"
+        ? `群成员可请求网关发送本机其他目录的文件。`
         : "家居权限保存后立即生效；其他参数从下一轮起生效，历史 thread 不变。";
 }
 
@@ -969,9 +969,9 @@ function catchphraseRow(entry = { text: "", when: "" }, index = 0) {
 }
 
 function renderStickerLabelSettings() {
-  const labeling = state?.qq?.stickers?.labeling || { model: "seed-2-2-preview" };
+  const labeling = state?.qq?.stickers?.labeling || { model: "auto" };
   const model = modelInfo(labeling.model);
-  els.stickerLabelSummary.textContent = `${model?.displayName || labeling.model || "seed-2-2-preview"} · 两项共用`;
+  els.stickerLabelSummary.textContent = `${model?.displayName || labeling.model || "auto"} · 两项共用`;
   const nextSignature = JSON.stringify([labeling.model, state?.ai?.availableModels, state?.ai?.modelCatalogSource, state?.ai?.modelCatalogUpdatedAt]);
   if (!stickerLabelDirty && stickerLabelSignature !== nextSignature) {
     const models = [...(state?.ai?.availableModels || [])];
@@ -1024,29 +1024,17 @@ function populateEffortOptions(selectedEffort) {
   const model = modelInfo(els.agentModel.value);
   const efforts = model?.supportedReasoningEfforts || [];
   let selected = selectedEffort;
-  if (!efforts.some((item) => item.reasoningEffort === selected)) selected = model?.defaultReasoningEffort || efforts[0]?.reasoningEffort || "low";
+  if (!efforts.some((item) => item.reasoningEffort === selected)) selected = model?.defaultReasoningEffort || efforts[0]?.reasoningEffort || "auto";
   els.agentReasoningEffort.innerHTML = efforts.map((item) => `<option value="${escapeHtml(item.reasoningEffort)}">${escapeHtml(effortLabel(item.reasoningEffort))}</option>`).join("");
   els.agentReasoningEffort.value = selected;
 }
 
-function populatePermissionOptions(selectedPermission, targetType) {
-  const options = (state?.ai?.permissionModeOptions || []).filter((item) => (item.targetTypes || []).includes(targetType));
-  els.agentPermissionMode.innerHTML = options.map((item) => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("");
-  els.agentPermissionMode.value = options.some((item) => item.value === selectedPermission)
+function populateFileScopes(selectedPermission, targetType) {
+  const options = (state?.ai?.qqFileScopeOptions || []).filter((item) => (item.targetTypes || []).includes(targetType));
+  els.agentFileScope.innerHTML = options.map((item) => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("");
+  els.agentFileScope.value = options.some((item) => item.value === selectedPermission)
     ? selectedPermission
-    : (options[0]?.value || "readOnly");
-  renderPermissionModeGuide(targetType);
-}
-
-function renderPermissionModeGuide(targetType) {
-  if (!els.agentPermissionModeGuide) return;
-  const options = (state?.ai?.permissionModeOptions || []).filter((item) => !targetType || (item.targetTypes || []).includes(targetType));
-  const selectedValue = els.agentPermissionMode.value;
-  els.agentPermissionModeGuide.innerHTML = options.map((opt) => {
-    const active = opt.value === selectedValue;
-    const danger = active && opt.value === "dangerFullAccess";
-    return `<div class="permission-mode-item${active ? " is-active" : ""}${danger ? " is-danger" : ""}"><strong>${escapeHtml(opt.label || opt.value)}：</strong>${escapeHtml(opt.description || "")}</div>`;
-  }).join("");
+    : (options[0]?.value || "off");
 }
 
 function populateHomeAssistantPermissionOptions(selectedPermission, targetType) {
@@ -1058,17 +1046,16 @@ function populateHomeAssistantPermissionOptions(selectedPermission, targetType) 
 function updateParameterExplanation(item) {
   const model = modelInfo(els.agentModel.value);
   const effort = model?.supportedReasoningEfforts?.find((entry) => entry.reasoningEffort === els.agentReasoningEffort.value);
-  const permission = (state?.ai?.permissionModeOptions || []).find((entry) => entry.value === els.agentPermissionMode.value);
+  const permission = (state?.ai?.qqFileScopeOptions || []).find((entry) => entry.value === els.agentFileScope.value);
   const homePermission = (state?.ai?.homeAssistantPermissionOptions || []).find((entry) => entry.value === els.agentHomeAssistantPermission.value);
-  renderPermissionModeGuide(item.kind);
   const capabilityNote = model?.reasoningCapabilitySource === "doubao-cli-global"
     ? "当前使用离线预设，登录后从豆包更新模型目录。"
     : (model?.description || "");
-  const permissionWarning = item.kind === "group" && permission?.value === "dangerFullAccess"
-    ? `；高风险：群内任何成员触发${agentName()}后都可读取、修改本机文件并发送本机文件到本群，通知源仍保持只读`
+  const permissionWarning = item.kind === "group" && permission?.value === "anywhere"
+    ? `。群内任何成员都可请求发送工作区外文件。`
     : "";
   els.agentModeExplanation.innerHTML = [
-    `<p><strong>${escapeHtml(permission?.label || "执行权限")}</strong>${escapeHtml(permission?.description || "")}${escapeHtml(permissionWarning)}</p>`,
+    `<p><strong>${escapeHtml(permission?.label || "QQ 文件传输")}</strong>${escapeHtml(permission?.description || "")}${escapeHtml(permissionWarning)}</p>`,
     `<p><strong>${escapeHtml(effortLabel(els.agentReasoningEffort.value))}</strong>${escapeHtml([effort?.description, capabilityNote].filter(Boolean).join("；"))}</p>`,
     `<p><strong>通知自动化${els.agentCalendarRemindersEnabled.checked ? "已开启" : "已关闭"}</strong>${els.agentCalendarRemindersEnabled.checked ? "AUTO 通知可写入指定日历和“待办”提醒列表；写入成功后会在 QQ 回复中确认。" : "AUTO 通知仍会整理并回复，但网关不会执行日历或提醒事项写入。"}</p>`,
     `<p><strong>家居 · ${escapeHtml(homePermission?.label || "未配置")}</strong>${escapeHtml(homePermission?.description || "请刷新页面加载权限选项。")}</p>`,
@@ -1099,7 +1086,7 @@ function computeAgentSettingsDirty(item) {
     model: state?.ai?.model,
     reasoningEffort: state?.ai?.reasoningEffort,
     workingMode: "agent",
-    permissionMode: "workspaceWrite",
+    qqFileScope: "workspace",
     calendarRemindersEnabled: true,
     homeAssistantPermission: "owner",
     speakerGreetings: []
@@ -1111,10 +1098,10 @@ function computeAgentSettingsDirty(item) {
     if (String(els.agentModel.value || "") !== savedModel) return true;
     if (String(els.agentReasoningEffort.value || "") !== savedEffort) return true;
   }
-  const savedPerm = String(config.permissionMode || "workspaceWrite");
+  const savedPerm = String(config.qqFileScope || "workspace");
   const savedCalendar = config.calendarRemindersEnabled !== false;
   const savedHa = String(config.homeAssistantPermission || "owner");
-  if (String(els.agentPermissionMode.value || "") !== savedPerm) return true;
+  if (String(els.agentFileScope.value || "") !== savedPerm) return true;
   if (Boolean(els.agentCalendarRemindersEnabled.checked) !== savedCalendar) return true;
   if (String(els.agentHomeAssistantPermission.value || "") !== savedHa) return true;
   if (item.kind === "group") {
@@ -2407,7 +2394,7 @@ els.agentModel.addEventListener("change", () => {
   markSettingsDirty();
 });
 els.agentReasoningEffort.addEventListener("change", markSettingsDirty);
-els.agentPermissionMode.addEventListener("change", markSettingsDirty);
+els.agentFileScope.addEventListener("change", markSettingsDirty);
 els.agentHomeAssistantPermission.addEventListener("change", markSettingsDirty);
 els.speakerGreetingRows.addEventListener("change", markSettingsDirty);
 els.speakerGreetingRows.addEventListener("input", markSettingsDirty);
@@ -2522,10 +2509,10 @@ els.agentSettingsForm.addEventListener("submit", async (event) => {
     els.speakerGreetingRows.children[missingDays].querySelector(".greeting-days input").focus();
     return;
   }
-  const enablingGroupFullAccess = item.kind === "group"
-    && els.agentPermissionMode.value === "dangerFullAccess"
-    && item.data.agentConfig?.permissionMode !== "dangerFullAccess";
-  if (enablingGroupFullAccess && !window.confirm(`开启完全访问后，当前群的所有成员都能通过${agentName()}操作整台 Mac，并发送本机任意位置的文件到本群。只读通知源不会获得该权限。确认开启吗？`)) return;
+  const enablingExternalFiles = item.kind === "group"
+    && els.agentFileScope.value === "anywhere"
+    && item.data.agentConfig?.qqFileScope !== "anywhere";
+  if (enablingExternalFiles && !window.confirm(`允许群成员请求网关发送本机其他目录的文件吗？`)) return;
   const enablingGroupHomeAccess = item.kind === "group"
     && els.agentHomeAssistantPermission.value === "group"
     && item.data.agentConfig?.homeAssistantPermission !== "group";
@@ -2544,7 +2531,7 @@ els.agentSettingsForm.addEventListener("submit", async (event) => {
           model: els.agentModel.value,
           reasoningEffort: els.agentReasoningEffort.value,
         } : {}),
-        permissionMode: els.agentPermissionMode.value,
+        qqFileScope: els.agentFileScope.value,
         calendarRemindersEnabled: els.agentCalendarRemindersEnabled.checked,
         homeAssistantPermission: els.agentHomeAssistantPermission.value,
         ...(item.kind === "group" ? {
@@ -3027,8 +3014,8 @@ function effortLabel(value) {
 }
 
 
-function permissionModeLabel(value) {
-  return ({ readOnly: "只读", workspaceWrite: "工作区", dangerFullAccess: "完全访问" })[value] || "工作区";
+function qqFileScopeLabel(value) {
+  return ({ off: "禁用文件", workspace: "工作区文件", anywhere: "本机文件" })[value] || "工作区文件";
 }
 
 els.lanLogoutButton?.addEventListener("click", async () => {

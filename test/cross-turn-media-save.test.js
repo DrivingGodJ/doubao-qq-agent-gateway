@@ -182,7 +182,7 @@ test("Private and group cross-turn save_chat_media works for images and files af
     mediaDownloader: downloader,
     trigger: { reason: "mention", trust: "OWNER" },
     triggerMessages: [privFollowup],
-    security: { workspaceDir: privateWs, turnSandbox: { type: "dangerFullAccess" }, allowQqFiles: true },
+    security: { workspaceDir: privateWs, qqFileScope: "anywhere", allowQqFiles: true },
     initialImageSequence: privFollowup.sequence,
     renderMessages: () => "turn 2"
   });
@@ -211,7 +211,7 @@ test("Private and group cross-turn save_chat_media works for images and files af
     mediaDownloader: downloader,
     trigger: { reason: "mention", trust: "UNTRUSTED" },
     triggerMessages: [grpFollowup],
-    security: { workspaceDir: groupWs, turnSandbox: { type: "workspaceWrite" }, allowQqFiles: true },
+    security: { workspaceDir: groupWs, qqFileScope: "workspace", allowQqFiles: true },
     initialImageSequence: grpFollowup.sequence,
     renderMessages: () => "turn 2"
   });
@@ -375,7 +375,7 @@ test("Security invariants: cross-conversation, recalled, and read-only workspace
     targetId: "100001"
   });
   assert.equal(readOnlyRes.isError, true);
-  assert.match(String(parseToolReply(readOnlyRes)), /只读/);
+  assert.match(String(parseToolReply(readOnlyRes)), /未启用 QQ 本机文件/);
 });
 
 test("Media cache retention keeps recentMediaMessages files after turn end while enforcing maxTotalBytes LRU cap", async (t) => {

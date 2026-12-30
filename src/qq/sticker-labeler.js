@@ -5,7 +5,7 @@ import { GifFrameExtractor, prepareGifStoryboard } from "./gif-frames.js";
 import { buildStickerLabelPrompt, parseStickerLabelResult } from "./sticker-label.js";
 
 export class EphemeralStickerLabeler {
-  constructor({ agent, stickerManager, workspaceRoot, getSettings = () => ({ model: "seed-2-2-preview" }), onEvent = () => {}, gifExtractor = new GifFrameExtractor() } = {}) {
+  constructor({ agent, stickerManager, workspaceRoot, getSettings = () => ({ model: "auto" }), onEvent = () => {}, gifExtractor = new GifFrameExtractor() } = {}) {
     this.agent = agent;
     this.stickerManager = stickerManager;
     this.workspaceRoot = resolve(workspaceRoot);
@@ -38,7 +38,7 @@ export class EphemeralStickerLabeler {
     const jobDir = join(this.workspaceRoot, jobId);
     const threadIdHint = `sticker-label-${jobId}`;
     const groupId = `sticker-label:${targetType || "unknown"}:${targetId || "unknown"}:${jobId}`;
-    const model = String(this.getSettings()?.model || "seed-2-2-preview");
+    const model = String(this.getSettings()?.model || "auto");
     let threadId = null;
     let labels = null;
     let runError = null;
@@ -63,7 +63,6 @@ export class EphemeralStickerLabeler {
         effort: "auto",
         workingMode: "agent",
         cwd: jobDir,
-        threadSandbox: { type: "readOnly" },
         ephemeral: true
       });
       const result = await this.agent.runTurn({
@@ -75,7 +74,6 @@ export class EphemeralStickerLabeler {
         effort: "auto",
         workingMode: "agent",
         cwd: jobDir,
-        turnSandbox: { type: "readOnly" },
         onDelta: () => {}
       });
       labels = parseStickerLabelResult(result.text, requests);

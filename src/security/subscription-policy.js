@@ -5,6 +5,7 @@ import {
   appendStickerCatalog,
   baseThreadInstructions,
   currentPermissionNotice,
+  qqFileAccess,
   getAgentName,
   privatePermissionNotice,
   trustForSender
@@ -317,44 +318,9 @@ export function buildPrivateTurnPrompt(messages, contexts, {
   return lines.join("\n");
 }
 
-export function privateSandbox(userId, trigger, { workspaceDir = null } = {}) {
-  const sharedWorkspace = String(workspaceDir || "").trim() || null;
+export function privateFileAccess(userId, trigger, { workspaceDir = null } = {}) {
   const ownerDirect = ["mention", "followup", "subscription_auto"].includes(trigger?.reason) && String(userId) === OWNER_QQ_ID;
-  if (ownerDirect) {
-    return {
-      threadSandbox: "danger-full-access",
-      turnSandbox: { type: "dangerFullAccess" },
-      cwd: sharedWorkspace,
-      workspaceDir: sharedWorkspace,
-      allowQqFiles: true,
-      allowedFileRoots: null
-    };
-  }
-  if (sharedWorkspace) {
-    return {
-      threadSandbox: "workspace-write",
-      turnSandbox: {
-        type: "workspaceWrite",
-        writableRoots: [sharedWorkspace],
-        networkAccess: false,
-        excludeSlashTmp: true,
-        excludeTmpdirEnvVar: true
-      },
-      cwd: sharedWorkspace,
-      workspaceDir: sharedWorkspace,
-      allowSessionFullAccess: false,
-      allowQqFiles: true,
-      allowedFileRoots: [sharedWorkspace]
-    };
-  }
-  return {
-    threadSandbox: "read-only",
-    turnSandbox: { type: "readOnly" },
-    cwd: null,
-    workspaceDir: null,
-    allowQqFiles: false,
-    allowedFileRoots: []
-  };
+  return qqFileAccess(workspaceDir, ownerDirect ? "anywhere" : "workspace", ownerDirect);
 }
 
 function appendContexts(lines, contexts) {

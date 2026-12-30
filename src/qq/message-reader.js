@@ -267,7 +267,7 @@ export class QqMessageReader {
           cleanFilename = rawFilename.trim() || null;
         }
         if (!workspaceDir || !canWriteWorkspace()) {
-          return reply("当前会话处于只读执行权限或未配置工作区，禁止保存聊天媒体到工作区；请切换为「工作区写入」或「完全访问」权限后再试。", true);
+          return reply("当前会话未启用 QQ 本机文件收发或未配置工作区，无法保存聊天媒体。", true);
         }
         if (!this.mediaDownloader) {
           return reply("工作区媒体下载器未配置，暂无法保存聊天媒体。", true);

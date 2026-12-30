@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { approve } from "../modules/doubao-agent/acp.mjs";
+import { nativeMode, verifyMode } from "../modules/doubao-agent/acp.mjs";
 import { Bindings } from "../modules/doubao-agent/bindings.mjs";
 import { DoubaoClient } from "../src/doubao/client.js";
 import { viewImage } from "../src/doubao/images.js";
@@ -34,13 +34,20 @@ else if (args[0] === "--export") {
 else if (args[0] === "delete") fs.writeFileSync(path.join(__dirname,"unexpectedDelete"),"!");
 else if (args[0] === "acp") {
   if (args[1] !== "serve" || args[2] !== "-C" || args[3] !== process.cwd()) process.exit(7);
-  const sessionId = "mock-session";
+  if (args.slice(4).join(" ") !== "--permission-mode bypass_permissions") process.exit(15);
+  const submitted = path.join(__dirname, "submitted.jsonl");
+  const sessions = path.join(__dirname, "session");
+  let sessionId = fs.existsSync(sessions) ? fs.readFileSync(sessions, "utf8") : "mock-session";
   function chunk(text) {
     output({method:"session/update",params:{sessionId,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text}}}});
   }
   require("node:readline").createInterface({input:process.stdin}).on("line", line=>{
     const {id,method,params:p} = JSON.parse(line);
     if (method === "initialize") return output({id, result:{protocolVersion:1}});
+    if (method === "session/list") {
+      const missing = fs.existsSync("missing") || fs.existsSync("list-miss");
+      return output({id,result:{sessions:missing ? [] : [{sessionId,cwd:p.cwd}]}});
+    }
     if (method === "session/new" || method === "session/load") {
       if (p.cwd !== process.cwd() || p.mcpServers.map(s=>s.name).join(",") !== "qq_gateway,demo,remote") process.exit(8);
       for (const server of p.mcpServers) {
@@ -53,15 +60,28 @@ else if (args[0] === "acp") {
       }
       if (method === "session/load") {
         if (p.sessionId !== sessionId) process.exit(10);
-        if (fs.existsSync("missing")) return output({id,error:{code:-32002,message:"gone"}});
+        if (fs.existsSync("missing")) return output({id,error:{code:-32002,message:"Session not found or has been deleted."}});
+        if (fs.existsSync("offline")) return output({id,error:{code:-32002,message:"network unavailable"}});
+        if (fs.existsSync(submitted) && !fs.existsSync("skip-replay")) {
+          for (const text of fs.readFileSync(submitted,"utf8").trim().split("\n").map(line=>JSON.parse(line)))
+            output({method:"session/update",params:{sessionId,update:{sessionUpdate:"user_message_chunk",content:{type:"text",text}}}});
+        }
         chunk("history-must-not-be-replayed");
+      } else {
+        if (fs.existsSync(sessions)) sessionId += "-new";
+        fs.writeFileSync(sessions,sessionId);
+        if (fs.existsSync("missing")) fs.unlinkSync("missing");
       }
       const cwd = fs.existsSync("mismatch") ? __dirname : p.cwd;
-      return output({id,result:{sessionId,_meta:{cwd},configOptions:[{id:"model",currentValue:"seed-2-2-preview"},{id:"effort",currentValue:"low"}]}});
+      return output({id,result:{sessionId,_meta:{cwd},modes:{currentModeId:"bypass_permissions"},
+        configOptions:[{id:"_permissions",currentValue:"always_allow"},{id:"model",currentValue:"seed-2-2-preview"},{id:"effort",currentValue:"low"}]}});
     }
     if (method === "session/prompt") {
       const text = p.prompt[0].text;
-      if (!text.includes("[gateway:") || !text.includes(JSON.stringify(process.cwd())) || !text.includes("unique-extension-instructions")) process.exit(11);
+      if (!text.includes("[gateway:") || !text.includes(JSON.stringify(process.cwd()))) process.exit(11);
+      fs.appendFileSync(submitted, JSON.stringify(text)+"\n");
+      if (text.includes("fail-turn")) return output({id,error:{code:-32001,message:"simulated error"}});
+      if (text.includes("cancel-turn")) return output({id,result:{stopReason:"cancelled"}});
       chunk("reply-"); chunk("ok");
       return output({id,result:{stopReason:"end_turn"}});
     }
@@ -74,7 +94,12 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
   const { root, cwd, ledger } = fixture(t);
   const cli = join(root, "fake.cjs");
   writeFileSync(cli, mockCli);
+  const events = [];
+  const read = () => readFileSync(join(root, "submitted.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  const binding = id => JSON.parse(readFileSync(ledger))[id];
+  let revision = "A";
   const create = () => new DoubaoClient({
+    systemPrompt: "unique-persona-v1", onTurnEvent: event => events.push(event),
     cwd: join(root, "hub"),
     model: "seed-2-2-preview", effort: "low", timeoutMs: 5000,
     env: { ...process.env, ONEBOT_ACCESS_TOKEN: "never", DOUBAO_QQ_TEST: "never",
@@ -83,7 +108,7 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
       demo: { type: "stdio", command: "synthetic", env: { SYSTEMROOT: "configured" } },
       remote: { type: "http", url: "https://example.invalid/mcp" }
     },
-      instructions: "unique-extension-instructions" }) }
+      revision, instructions: "unique-extension-instructions" + revision }) }
   });
   let agent = create();
   try {
@@ -91,6 +116,11 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
     assert.equal(models.length, 1);
     const request = { threadId, groupId: "fixture", cwd, prompt: "hi", prefetchQqMessages: false };
     assert.equal((await agent.runTurn(request)).text, "reply-ok");
+    assert.match(read()[0], /unique-persona-v1/u);
+    assert.match(read()[0], /unique-extension-instructionsA/u);
+    assert.doesNotMatch(readFileSync(ledger, "utf8"), /unique-persona|unique-extension/u);
+    await agent.runTurn(request);
+    assert.doesNotMatch(read()[1], /unique-persona|unique-extension/u);
     const bridge = agent.child;
     await agent.close();
     assert.ok(bridge.exitCode !== null || bridge.signalCode !== null, "close waits for the bridge to exit");
@@ -100,10 +130,58 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
     await agent.resumeThread(threadId, { cwd });
     assert.equal(JSON.parse(readFileSync(ledger))[threadId].sessionId, "mock-session");
     assert.equal((await agent.runTurn(request)).text, "reply-ok");
+    assert.doesNotMatch(read().at(-1), /unique-persona|unique-extension/u);
+    agent.setSystemPrompt("unique-persona-v2");
+    await agent.runTurn(request);
+    assert.match(read().at(-1), /unique-persona-v2/u);
+    assert.doesNotMatch(read().at(-1), /unique-extension/u);
+    revision = "B";
+    await agent.runTurn(request);
+    assert.match(read().at(-1), /unique-extension-instructionsB/u);
+    assert.doesNotMatch(read().at(-1), /unique-persona/u);
+    writeFileSync(join(cwd, "skip-replay"), "");
+    await agent.runTurn({ ...request, refreshClientBeforeTurn: true });
+    assert.match(read().at(-1), /unique-persona-v2.*unique-extension-instructionsB/su);
+    rmSync(join(cwd, "skip-replay"));
+    for (const prompt of ["fail-turn", "cancel-turn"]) {
+      agent.setSystemPrompt("new-version-" + prompt.slice(0, 4));
+      await assert.rejects(agent.runTurn({ ...request, prompt }));
+      await agent.runTurn(request);
+      assert.match(read().at(-1), /new-version-/u);
+    }
     writeFileSync(join(cwd, "mismatch"), "");
     await assert.rejects(agent.runTurn({ ...request, refreshClientBeforeTurn: true }), /工作区或会话 ID 不匹配/u);
+    rmSync(join(cwd, "mismatch"));
+    const old = binding(threadId);
+    writeFileSync(join(cwd, "offline"), "");
+    await assert.rejects(agent.runTurn(request), /network unavailable/u);
+    assert.deepEqual(binding(threadId), old);
+    rmSync(join(cwd, "offline"));
+    await agent.runTurn(request);
+    writeFileSync(join(cwd, "list-miss"), "");
+    await agent.runTurn(request);
+    assert.equal(binding(threadId).sessionId, old.sessionId, "a short list is not proof of deletion");
+    rmSync(join(cwd, "list-miss"));
+    const before = read().length;
     writeFileSync(join(cwd, "missing"), "");
-    await assert.rejects(agent.runTurn(request), /会话已删除或不可访问/u);
+    await agent.runTurn(request);
+    const fresh = binding(threadId);
+    assert.equal(read().length, before + 1, "exactly one prompt after external deletion");
+    assert.match(read().at(-1), /new-version-.*unique-extension-instructionsB.*【会话重建】/su);
+    assert.equal(fresh.sessionId, "mock-session-new");
+    assert.notEqual(fresh.marker, old.marker);
+    assert.equal(fresh.cwd, old.cwd);
+    assert.equal(fresh.restorePending, undefined);
+    assert.equal(events.filter(e=>e.type === "agent-session-rebuilt").length, 1);
+    await agent.runTurn(request);
+    assert.doesNotMatch(read().at(-1), /new-version-|unique-extension|【会话重建】/u);
+    await agent.close();
+    agent = create();
+    await agent.resumeThread(threadId, { cwd });
+    writeFileSync(join(cwd, "missing"), "");
+    await agent.runTurn(request);
+    assert.equal(binding(threadId).sessionId, "mock-session-new-new");
+    assert.match(read().at(-1), /unique-persona-v1.*【会话重建】/su);
     assert.equal((await agent.deleteThread(threadId, { cwd, deletePersistent: true })).deleted, false);
     assert.throws(() => readFileSync(join(root, "unexpectedDelete")), /ENOENT/);
   } finally { await agent.close(); }
@@ -122,21 +200,16 @@ test("binding rejects wrong account, changed path and inconsistent backup", t =>
   assert.throws(() => new Bindings(ledger, "demo"), /副本不一致/u);
 });
 
-test("ACP approvals permit scoped edits and reads, reject cross-workspace writes and unassigned services", t => {
-  const { cwd, root } = fixture(t);
-  const turn = { mode: "workspaceWrite", cwd, services: new Set(["qq_gateway", "assigned"]) };
-  const edit = path => ({ title: "Write", rawInput: { file_path: path } });
-  symlinkSync(root, join(cwd, "link"), "junction");
-  assert.equal(approve(edit("notes/todo.md"), turn), true);
-  assert.equal(approve(edit("../outside"), turn), false);
-  assert.equal(approve(edit("link/outside"), turn), false);
-  assert.equal(approve({ ...edit("inside"), locations: [{ path: "../outside" }] }, turn), false);
-  assert.equal(approve({ title: "Read", rawInput: { path: "../other" } }, turn), true);
-  assert.equal(approve({ title: "Bash" }, turn), false);
-  assert.equal(approve(edit("inside"), { ...turn, mode: "readOnly" }), false);
-  assert.equal(approve({ title: "assigned / lookup" }, turn), true);
-  assert.equal(approve({ title: "scanned / lookup" }, { ...turn, mode: "dangerFullAccess" }), false);
-  assert.equal(approve({ title: "qq_gateway / send_message" }, { ...turn, cancelled: true }), false);
+test("only Doubao's native non-interactive mode can serve QQ", () => {
+  const modes = { currentModeId: nativeMode };
+  const configOptions = [{ id: "_permissions", currentValue: "always_allow" }];
+  verifyMode({ modes });
+  verifyMode({ configOptions });
+  verifyMode({ modes, configOptions });
+  assert.throws(() => verifyMode({}), /免审批/u);
+  assert.throws(() => verifyMode({ modes: { currentModeId: "default" }, configOptions }), /免审批/u);
+  for (const currentValue of ["ask_always", "ask_risky"])
+    assert.throws(() => verifyMode({ modes, configOptions: [{ id: "_permissions", currentValue }] }), /免审批/u);
 });
 
 test("the image tool only accepts one-based current turn indexes", async t => {

@@ -102,7 +102,6 @@ export class ThreadReservationManager {
       }
       try {
         await this.agent.resumeThread(target.threadId, {
-          threadSandbox: "read-only",
           model: target.model,
           effort: target.effort,
           workingMode: target.workingMode,

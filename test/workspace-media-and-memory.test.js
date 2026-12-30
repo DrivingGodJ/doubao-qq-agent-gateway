@@ -570,11 +570,10 @@ test("OneBotClient.resolveMediaRef and WorkspaceMediaDownloader recover from con
   assert.deepEqual(resolveForceFlags, [false, true]);
   assert.equal(await readFile(recovered.localPath, "utf8"), "FRESH_DOWNLOAD");
 
-  // 5. privatePermissionNotice distinguishes workspaceWrite vs dangerFullAccess vs readOnly
-  const notice = privatePermissionNotice({ turnSandbox: { type: "workspaceWrite" }, cwd: wsDir, mode: "WORKSPACE_WRITE" });
-  assert.match(notice, /可按需跨目录读取，仅在私聊工作区/u);
-  assert.ok(notice.includes(wsDir));
-  assert.match(notice, /禁止执行命令/u);
-  assert.match(privatePermissionNotice({ turnSandbox: { type: "dangerFullAccess" } }), /完整 Agent/);
-  assert.match(privatePermissionNotice({ turnSandbox: { type: "readOnly" } }), /只读/);
+  // Only the QQ file-transfer boundary is described here.
+  const notice = privatePermissionNotice({ qqFileScope: "workspace", cwd: wsDir });
+  assert.match(notice, /QQ 文件收发限当前工作区/u);
+  assert.doesNotMatch(notice, /禁止执行命令|审批/u);
+  assert.match(privatePermissionNotice({ qqFileScope: "anywhere" }), /工作区外/u);
+  assert.match(privatePermissionNotice({ qqFileScope: "off" }), /文件收发已关闭/u);
 });

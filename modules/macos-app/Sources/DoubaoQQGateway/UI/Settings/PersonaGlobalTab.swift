@@ -6,7 +6,7 @@ struct PersonaGlobalTab: View {
 
     @State private var nameInput: String = ""
     @State private var catchphrases: [PersonaCatchphrase] = []
-    @State private var stickerLabelModel: String = "seed-2-2-preview"
+    @State private var stickerLabelModel: String = "auto"
     @State private var showPreview = false
 
     @State private var pendingImport: (url: URL, bundle: PersonaBundle)?
@@ -211,7 +211,7 @@ struct PersonaGlobalTab: View {
     private func syncFromState() {
         nameInput = appState.agentName
         catchphrases = persona?.catchphrases ?? []
-        stickerLabelModel = appState.gatewayState?.qq?.stickers?.labeling?.model ?? "seed-2-2-preview"
+        stickerLabelModel = appState.gatewayState?.qq?.stickers?.labeling?.model ?? "auto"
     }
 
     private func openPersonaFolderInFinder() {

@@ -38,6 +38,6 @@ DOUBAO_QQ_SPEAKER_WEATHER_LOCATION="城市名,31.2,121.5"
 
 示例：“老代，把台灯亮度调到 60%”“老代，宿舍空调设置为制冷 26 度”“老代，查一下灯现在的状态”“老代，用小爱音箱说：该睡觉了”。红外空调的开机、模式、温度需要分步执行；每一步都根据真实设备查询结果选取实体和服务。
 
-网关内权限检查不能隔离已经授予整台 Mac 执行权限的程序；不要向不可信会话开放完全访问，也不要在群里共享 HA 凭据。初次安装应先只读验证，未经明确要求不要用真实设备做写入测试。
+豆包 CLI 按原生免审批模式运行。家居工具的网关检查不能限制另行获得凭据的本机程序或 MCP 服务。请限制接入的会话，避免在群里共享 HA 凭据。首次安装先做只读验证，未经明确要求不要用真实设备做写入测试。
 
 官方参考：[REST API](https://developers.home-assistant.io/docs/api/rest/)、[认证 API](https://developers.home-assistant.io/docs/auth_api/)、[HA 官方 MCP Server](https://www.home-assistant.io/integrations/mcp_server/)。

@@ -76,7 +76,7 @@ export function selectStickerIdsFromRatings(entries, ratings, keepCount = CURATI
 
 /** Bounded disposable vision batches plus a text-only selection session. */
 export class EphemeralStickerCurator {
-  constructor({ agent, workspaceRoot, getSettings = () => ({ model: "seed-2-2-preview" }), canRun = () => true, gifExtractor = new GifFrameExtractor() } = {}) {
+  constructor({ agent, workspaceRoot, getSettings = () => ({ model: "auto" }), canRun = () => true, gifExtractor = new GifFrameExtractor() } = {}) {
     this.agent = agent;
     this.workspaceRoot = resolve(workspaceRoot);
     this.getSettings = getSettings;
@@ -88,17 +88,17 @@ export class EphemeralStickerCurator {
     if (!this.agent?.deleteThread) throw new Error("当前引擎不能清理临时筛选会话");
     const jobId = randomUUID();
     const cwd = join(this.workspaceRoot, jobId);
-    const model = String(this.getSettings()?.model || "seed-2-2-preview");
+    const model = String(this.getSettings()?.model || "auto");
     const options = { model, effort: "auto", workingMode: "agent", cwd };
     let threadId;
     let selected;
     let failure;
     await mkdir(cwd, { recursive: true });
     const runIsolated = async (suffix, input) => {
-      threadId = await this.agent.startThread({ ...options, threadId: `sticker-prune-${jobId}-${suffix}`, threadSandbox: { type: "readOnly" }, ephemeral: true });
+      threadId = await this.agent.startThread({ ...options, threadId: `sticker-prune-${jobId}-${suffix}`, ephemeral: true });
       let result;
       let error;
-      try { result = await this.agent.runTurn({ ...options, threadId, groupId: `sticker-prune:${jobId}`, turnSandbox: { type: "readOnly" }, ...input, onDelta: () => {} }); }
+      try { result = await this.agent.runTurn({ ...options, threadId, groupId: `sticker-prune:${jobId}`, ...input, onDelta: () => {} }); }
       catch (caught) { error = caught; }
       try {
         await this.agent.deleteThread(threadId, { purgeProject: true, cwd, ephemeral: true });

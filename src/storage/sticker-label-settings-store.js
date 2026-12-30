@@ -2,9 +2,9 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export class StickerLabelSettingsStore {
-  constructor({ filePath, defaultModel = "seed-2-2-preview", clock = () => new Date() } = {}) {
+  constructor({ filePath, defaultModel = "auto", clock = () => new Date() } = {}) {
     this.filePath = filePath;
-    this.defaultModel = String(defaultModel || "seed-2-2-preview");
+    this.defaultModel = String(defaultModel || "auto");
     this.clock = clock;
     this.state = { version: 1, model: this.defaultModel, updatedAt: null };
     this.saveChain = Promise.resolve();

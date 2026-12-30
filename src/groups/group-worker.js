@@ -4,11 +4,11 @@ import {
   baseThreadInstructions,
   buildMcpTurnPrompt,
   buildTurnPrompt,
-  constrainConversationSecurity,
+  applyQqFileScope,
   getAgentName,
   parseOwnerControlCommand,
   requireAgentReply,
-  sandboxForTrigger,
+  groupFileAccess,
   sanitizeGroupReply,
   THREAD_INSTRUCTIONS_REVISION
 } from "../security/policy.js";
@@ -275,24 +275,25 @@ export class GroupWorker {
     }
   }
 
+  async prepareWorkspace(groupId, group, workspaceDir) {
+    await ensureWorkspaceMemoryFile(workspaceDir);
+    await this.groupMemberDirectory?.initGroup(groupId, group.pendingMessages).catch(() => {});
+  }
+
   async performQzoneTurn(groupId, prompt, trigger, qqToolContext = null) {
     let group = this.store.snapshot(groupId);
     const workspaceDir = this.workspaceDirFor(groupId);
     if (workspaceDir) {
-      await mkdir(workspaceDir, { recursive: true });
-      await ensureWorkspaceMemoryFile(workspaceDir);
+      await this.prepareWorkspace(groupId, group, workspaceDir);
     }
     const options = optionsForConversation(group);
-    const scheduledSandbox = trigger === "speaker-greeting" ? "readOnly" : qqToolContext && this.agent?.supportsQqMcp
-      ? options.permissionMode
-      : "readOnly";
     let threadId = group.threadId;
     if (!threadId) {
-      threadId = await this.agent.startThread({ ...options, cwd: workspaceDir, workingMode: "agent", threadSandbox: scheduledSandbox });
+      threadId = await this.agent.startThread({ ...options, cwd: workspaceDir, workingMode: "agent" });
       await this.store.setThread(groupId, threadId, { bootstrapComplete: false });
       group = this.store.snapshot(groupId);
     } else {
-      await this.agent.resumeThread(threadId, { ...options, cwd: workspaceDir, workingMode: "agent", threadSandbox: scheduledSandbox });
+      await this.agent.resumeThread(threadId, { ...options, cwd: workspaceDir, workingMode: "agent" });
     }
     const includeBase = !group.bootstrapComplete || group.bootstrapRevision !== THREAD_INSTRUCTIONS_REVISION;
     let qzonePrompt = [
@@ -316,8 +317,8 @@ export class GroupWorker {
         groupId, threadId, prompt: qzonePrompt,
         imagePaths: [], model: options.model, effort: options.effort,
         workingMode: "agent", cwd: workspaceDir,
-        qqToolContext: qqToolContext || (trigger === "qzone-post" ? { targetType: "group", allowQzonePost: true, scheduledQzonePost: true } : null),
-        turnSandbox: { type: scheduledSandbox }
+        extensionTarget: "group:" + groupId,
+        qqToolContext: qqToolContext || (trigger === "qzone-post" ? { targetType: "group", allowQzonePost: true, scheduledQzonePost: true } : null)
       });
       await this.store.markBootstrapComplete(groupId, THREAD_INSTRUCTIONS_REVISION);
       this.setLive(groupId, { status: "idle", threadId, trigger: null, text: "", error: null });
@@ -332,8 +333,8 @@ export class GroupWorker {
   createScheduledToolContext(groupId, qzoneActions) {
     const group = this.store.snapshot(groupId);
     const trigger = { reason: "qzone_scheduled", trust: "SYSTEM" };
-    const security = constrainConversationSecurity(
-      sandboxForTrigger(trigger, { workspaceDir: this.workspaceDirFor(groupId) }), optionsForConversation(group)
+    const security = applyQqFileScope(
+      groupFileAccess(trigger, { workspaceDir: this.workspaceDirFor(groupId) }), optionsForConversation(group)
     );
     return createLiveConversationTools({
       store: this.store, targetId: groupId, targetType: "group", oneBot: this.oneBot,
@@ -355,8 +356,7 @@ export class GroupWorker {
     if (!group.threadId) return { groupId, status: "skipped", reason: "no-thread" };
     const workspaceDir = this.workspaceDirFor(groupId);
     if (workspaceDir) {
-      await mkdir(workspaceDir, { recursive: true });
-      await ensureWorkspaceMemoryFile(workspaceDir);
+      await this.prepareWorkspace(groupId, group, workspaceDir);
     }
     const agentOptions = optionsForConversation(group);
     const cwd = workspaceDir || undefined;
@@ -374,7 +374,6 @@ export class GroupWorker {
         ...agentOptions,
         cwd,
         workingMode: "agent",
-        threadSandbox: "read-only"
       });
       const promptLines = [
         "本持久会话固定说明（人工无声刷新）：",
@@ -393,7 +392,6 @@ export class GroupWorker {
           effort: agentOptions.effort,
           workingMode: "agent",
           cwd,
-          turnSandbox: { type: "readOnly" }
         });
       if (!/\bCONTEXT_READY\b/.test(String(result?.text || ""))) {
         throw new Error(`Instruction refresh verification failed: ${String(result?.text || "empty reply").slice(0, 200)}`);
@@ -499,21 +497,20 @@ export class GroupWorker {
     let threadId = group.threadId;
     const workspaceDir = this.workspaceDirFor(groupId);
     if (workspaceDir) {
-      await mkdir(workspaceDir, { recursive: true });
-      await ensureWorkspaceMemoryFile(workspaceDir);
+      await this.prepareWorkspace(groupId, group, workspaceDir);
     }
     const agentOptions = optionsForConversation(group);
     const useMcpRead = this.agent.supportsQqMcp === true;
     const legacyAutoMode = autoSubscriptionTurn && !useMcpRead;
     const turnOptions = agentOptions;
-    const security = constrainConversationSecurity(
-      sandboxForTrigger(work.trigger, { workspaceDir }),
+    const security = applyQqFileScope(
+      groupFileAccess(work.trigger, { workspaceDir }),
       agentOptions
     );
     const threadCwd = workspaceDir || security.cwd;
 
     if (!threadId) {
-      threadId = await this.agent.startThread({ ...turnOptions, cwd: threadCwd, threadSandbox: security.threadSandbox });
+      threadId = await this.agent.startThread({ ...turnOptions, cwd: threadCwd });
       await this.store.setThread(groupId, threadId, { bootstrapComplete: false });
       group = this.store.snapshot(groupId);
       this.onEvent({ type: "thread-created", groupId, threadId, at: new Date().toISOString() });
@@ -642,7 +639,6 @@ export class GroupWorker {
       cwd: threadCwd,
       outputSchema: legacyAutoMode ? autoSubscriptionOutputSchema(this.automationClient?.calendarOnly) : null,
       qqToolContext,
-      turnSandbox: security.turnSandbox,
       onDelta: (delta, text) => {
         const visibleText = legacyAutoMode ? "正在整理订阅通知…" : text;
         this.setLive(groupId, { status: "running", threadId, text: visibleText, updatedAt: new Date().toISOString() });
@@ -1020,7 +1016,6 @@ export class GroupWorker {
         imagePaths: [],
         model: agentOptions.model,
         effort: agentOptions.effort,
-        turnSandbox: { type: "readOnly" }
       });
       await this.store.setThread(groupId, newThreadId, {
         bootstrapComplete: true,
@@ -1120,7 +1115,7 @@ function optionsForConversation(conversation) {
     model: conversation.agentConfig?.model || undefined,
     effort: conversation.agentConfig?.reasoningEffort || undefined,
     workingMode: "agent",
-    permissionMode: conversation.agentConfig?.permissionMode || "workspaceWrite",
+    qqFileScope: conversation.agentConfig?.qqFileScope || "workspace",
     calendarRemindersEnabled: conversation.agentConfig?.calendarRemindersEnabled !== false
   };
 }

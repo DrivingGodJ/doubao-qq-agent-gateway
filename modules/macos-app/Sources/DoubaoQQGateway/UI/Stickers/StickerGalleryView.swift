@@ -52,7 +52,7 @@ struct StickerGalleryView: View {
                     )
                     SummaryMetricCard(
                         title: "识图模型",
-                        value: stickers?.labeling?.model ?? "seed-2-2-preview",
+                        value: stickers?.labeling?.model ?? "auto",
                         color: .purple
                     )
                 }

@@ -200,7 +200,7 @@ struct ExtensionsTab: View {
             library = next
             if !next.targets.contains(where: { $0.id == destination }) { destination = next.targets.first?.id ?? "" }
             problem = false
-            status = command == nil ? "全局安装，按会话加载。使用批准由 Agent 结合对话判断。" : "已保存，下一轮对话自动生效。"
+            status = command == nil ? "全局安装，按会话加载。由 AI 结合对话判断管理和使用授权。" : "已保存，下一轮对话自动生效。"
             if command != nil { reset() }
         } catch { status = error.localizedDescription; problem = true }
     }
@@ -218,7 +218,7 @@ private struct ExtensionEditor: View {
             Text(item.detail ?? "").font(.caption).foregroundStyle(.secondary)
             Toggle("全局启用", isOn: Binding(get: { item.enabled == true }, set: { item.enabled = $0 }))
             Picker("使用权限", selection: Binding(get: { item.approval ?? "owner" }, set: { item.approval = $0 })) {
-                Text("仅 OWNER 批准").tag("owner")
+                Text("仅 OWNER 授权").tag("owner")
                 Text("所有人可用").tag("everyone")
             }
             Picker("会话范围", selection: Binding(get: { item.scope ?? "include" }, set: { item.scope = $0; item.targets = [] })) {
@@ -249,7 +249,7 @@ private struct ExtensionEditor: View {
                 Image(systemName: item.kind == "skill" ? "book.closed" : "server.rack")
                 Text(item.name).fontWeight(.medium)
                 Spacer()
-                Text(item.enabled != true ? "已停用" : item.approval == "everyone" ? "所有人可用" : "仅 OWNER 批准")
+                Text(item.enabled != true ? "已停用" : item.approval == "everyone" ? "所有人可用" : "仅 OWNER 授权")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
