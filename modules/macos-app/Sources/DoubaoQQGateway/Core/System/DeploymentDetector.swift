@@ -44,7 +44,7 @@ public struct EnvironmentCapabilities: Equatable, Sendable {
 }
 
 public final class DeploymentDetector: Sendable {
-    public static let containerProbe = #"{{index .Config.Labels "local.doubao.qq-agent-gateway.owner"}}:{{.State.Running}}|{{range .Mounts}}{{.Type}}:{{.Name}}:{{.Destination}}|{{end}}"#
+    public static let containerProbe = #"{{if .Config.Labels}}{{index .Config.Labels "local.doubao.qq-agent-gateway.owner"}}{{end}}:{{.State.Running}}|{{range .Mounts}}{{.Type}}:{{.Name}}:{{.Destination}}|{{end}}"#
     static let volumeBindings = [
         "snowluma-doubao-data:/app/data",
         "snowluma-doubao-qq-config:/app/.config",

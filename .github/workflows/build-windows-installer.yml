@@ -1,6 +1,11 @@
 name: 构建 Windows 安装包
 on:
   workflow_dispatch:
+    inputs:
+      workbuddy_commit:
+        description: Optional full SHA of the public WorkBuddy gateway for a dual-install test
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -52,3 +57,26 @@ jobs:
           if ($sha -ne $recorded -or $sha -ne (Get-FileHash dist/*-win-x64-setup.exe).Hash) { throw 'Installer checksum mismatch' }
           if ((Get-FileHash verified/docs/WINDOWS_HANDOFF.zh-CN.md).Hash -ne (Get-FileHash docs/WINDOWS_HANDOFF.zh-CN.md).Hash) { throw 'Handoff mismatch' }
           "Verified installer SHA256 $sha"
+      - name: Validate optional WorkBuddy revision
+        if: inputs.workbuddy_commit != ''
+        shell: pwsh
+        env:
+          REVISION: ${{ inputs.workbuddy_commit }}
+        run: |
+          if ($env:REVISION -notmatch '^[0-9a-f]{40}$') { throw 'Expected a full commit ID' }
+      - uses: actions/checkout@v4
+        if: inputs.workbuddy_commit != ''
+        with:
+          repository: DrivingGodJ/workbuddy-qq-agent-gateway
+          ref: ${{ inputs.workbuddy_commit }}
+          path: peer-source
+          persist-credentials: false
+      - name: Verify installation in both orders when a peer is supplied
+        shell: pwsh
+        run: |
+          $installers = @((Get-Item dist/*-win-x64-setup.exe).FullName)
+          if (Test-Path peer-source) {
+            ./peer-source/modules/windows-app/Build-Installer.ps1
+            $installers += (Get-Item peer-source/dist/*-win-x64-setup.exe).FullName
+          }
+          ./test/windows-installer/Smoke.ps1 -Installers $installers

@@ -946,7 +946,7 @@ public final class OnboardingOrchestrator {
             for binding in DeploymentDetector.volumeBindings {
                 let volume = String(binding.prefix { $0 != ":" })
                 let existing = try await runner.run(executable: docker,
-                    arguments: ["--context", dockerContext, "volume", "inspect", "-f", "{{index .Labels \"local.doubao.qq-agent-gateway.owner\"}}", volume],
+                    arguments: ["--context", dockerContext, "volume", "inspect", "-f", "{{if .Labels}}{{index .Labels \"local.doubao.qq-agent-gateway.owner\"}}{{end}}", volume],
                     currentDirectory: nil, extraEnv: [:], timeoutSeconds: 8)
                 if existing.succeeded && existing.stdout.trimmingCharacters(in: .whitespacesAndNewlines) != "1" {
                     lastError = "同名数据卷归属不符，未挂载。"
