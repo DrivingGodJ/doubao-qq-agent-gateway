@@ -1,4 +1,4 @@
-[简体中文](README.md) · **English**
+[简体中文](README.md) | **English**
 
 # Doubao QQ Gateway
 
@@ -11,7 +11,7 @@ Run QQ group and private conversations through the official Doubao CLI. This edi
 1. Open `DoubaoQQGateway.app` in the local `dist` folder or run `DoubaoQQGateway-Installer.pkg`. This development build uses an ad hoc app signature. The installer is unsigned and has no notarization.
 2. Check Node.js, Doubao CLI login and Colima in the setup wizard. If WorkBuddy is already running, select the existing SnowLuma image. Expand the container details to inspect all three dedicated volumes.
 3. Set the owner and bot QQ IDs. Use a second bot account when running both editions. Apply the separate OneBot configuration, sign in through this edition’s QR desktop and verify connectivity.
-4. Add approved groups and private contacts before enabling replies and dispatch. When running both editions, enable **Keep Colima running on quit** in both apps.
+4. Add approved groups and private contacts before enabling replies and dispatch.
 
 | macOS resource | WorkBuddy default | Doubao default |
 | --- | --- | --- |
@@ -23,18 +23,18 @@ Run QQ group and private conversations through the official Doubao CLI. This edi
 | Admin / QR desktop | `5099 / 6081` | `15099 / 16081` |
 | Hub / optional LAN console | `3789 / 3790` | `13789 / 13790` |
 
-The two editions share the `snowluma` VM. With the setting on, ⌘Q stops this gateway and its QQ container. With it off, quitting also shuts down the shared VM, taking the other edition offline. Closing the window leaves the app in the menu bar.
+Both editions share the `snowluma` VM. Closing the window leaves the app in the menu bar. ⌘Q stops this gateway and its QQ container. While the other edition runs, the keep-running switch turns on temporarily. Turn it off to review affected services and confirm shutdown on quit. By default, the last gateway stops the idle VM. A manual keep-running preference persists.
 
 ## Installation and removal
 
-Windows uses separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Reinstalling checks and reuses the existing Doubao instance. On either platform, remove only the app or select QQ containers, volumes and images separately. The wizard reports other detected users of shared resources. Deleting the shared Mac VM erases WB container data. Removing system WSL can disable other Windows applications. Both options start unchecked.
+Windows uses separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Reinstalling checks and reuses the existing Doubao instance. On either platform, remove only the app or select QQ containers, volumes and images separately. The wizard reports other detected users of shared resources. VM removal is blocked if the other edition or its data is detected. Removing system WSL can disable other Windows applications. Both options start unchecked.
 
 ## Features
 
 - **Sessions** — Group, private and linked conversations support queued messages, interruptions, cancellation and retries. Model and reasoning settings follow the signed-in account by default. The gateway sends the persona and rules on the first turn and refreshes them when they change or history is missing. It has no controls for context compression or usage statistics.
 - **QQ tools** — Images, stickers, files, voice transcripts, group management, subscriptions and Qzone tasks. Availability depends on bridge support, account capabilities and conversation permissions.
 - **Extensions** — Ask the agent in group or private chats to install, update and assign gateway Skills and MCP servers. It judges OWNER authorization across turns. The CLI can also discover built-in, user and project extensions. Disabling a gateway copy affects only that copy.
-- **Execution and workspaces** — Doubao uses Always Allow so QQ never waits for approval. Each turn identifies its own folder and allows reading other workspaces as needed. QQ transfer settings govern files sent or saved by the gateway. They cannot restrict shell commands or third-party tools. Only connect trusted chats.
+- **Execution and workspaces** — Doubao uses Always Allow so QQ never waits for approval. The gateway checks the working directory when creating or loading a session. The agent can read other workspaces as needed. QQ transfer settings govern files sent or saved by the gateway. They cannot restrict shell commands or third-party tools. Only connect trusted chats.
 - **Recovery** — If you delete a conversation in Doubao, the next request creates a replacement in the same workspace, reloads the persona and extensions, and processes queued messages. Deleted Doubao history cannot be restored. File contents require a backup.
 
 The Mac app stores session data under `~/Library/Application Support/DoubaoQQGateway/runtime`. It leaves the Doubao desktop workspace preference unchanged. The CLI may also create its own session folders.

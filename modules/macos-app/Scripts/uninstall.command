@@ -4,7 +4,7 @@ set -eu
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 unset COLIMA_HOME COLIMA_PROFILE DOCKER_HOST DOCKER_CONFIG DOCKER_CONTEXT LIMA_HOME
 container=0 volumes=0 images=0 vm=0 acknowledge=0 appdata=0 app=0 prefs=0 keychain=0 yes=0 dry=0
-wait_pid="" helper="" delay=0
+wait_pid="" helper="" delay=0 stop_idle=0
 if (( $# == 0 )); then app=1; fi
 while (( $# )); do
   case "$1" in
@@ -13,6 +13,7 @@ while (( $# )); do
     --wait-pid) shift; wait_pid="$1" ;;
     --docker-helper) shift; helper="$1" ;;
     --dry-run) dry=1 ;;
+    --stop-idle-vm) stop_idle=1 ;;
     --remove-container) container=1 ;;
     --remove-volumes) volumes=1; container=1 ;;
     --remove-images) images=1; container=1 ;;
@@ -59,6 +60,15 @@ if (( app )) && [[ -e "$bundle" ]]; then
   [[ "$identifier" = local.doubao.qq-agent-gateway && ! -L "$bundle" ]] || { echo "应用归属不符，已停止。"; exit 1; }
 fi
 if (( vm )); then
+  if [[ -e "/Applications/WorkBuddyQQGateway.app" || -d "$HOME/Library/Application Support/WorkBuddyQQGateway" ]]; then
+    echo "检测到另一版网关，请保留共享虚拟机，单独清理本版容器和数据卷。"; exit 1
+  fi
+  if ! others=$(docker --context colima-snowluma ps -a --format '{{.Names}}'); then
+    echo "无法核验虚拟机，请先启动 Colima 后重新扫描。"; exit 1
+  fi
+  for item in "${(@f)others}"; do
+    [[ -z "$item" || "$item" = snowluma-doubao ]] || { echo "另有容器 $item，请保留共享虚拟机。"; exit 1; }
+  done
   colima delete --profile snowluma --force --data
 elif (( container )); then
   if [[ -z "$helper" ]]; then
@@ -71,6 +81,10 @@ elif (( container )); then
   if (( volumes )); then flags+=(--remove-volumes); fi
   if (( images )); then flags+=(--remove-images); fi
   node "$helper" "${flags[@]}"
+  if (( stop_idle )) && running=$(docker --context colima-snowluma ps -q) && [[ -z "$running" ]] &&
+      ! /usr/bin/pgrep -f '/(WorkBuddy|Doubao)QQGateway[.]app/Contents/MacOS/(WorkBuddy|Doubao)QQGateway( |$)' >/dev/null; then
+    colima stop --profile snowluma || echo "无法停止空闲的 Colima，请手动检查。"
+  fi
 fi
 for suffix in login chat-hub qq-runtime; do
   label="local.doubao.qq-agent-gateway.$suffix"
@@ -89,5 +103,11 @@ if (( prefs )); then
   /bin/rm -f "$HOME/Library/Preferences/local.doubao.qq-agent-gateway.plist"
   /bin/rm -rf "$HOME/.doubao-qq-gateway"
 fi
-if (( app )); then /bin/rm -rf "$bundle"; fi
+if (( app )) && [[ -d "$bundle" && ! -L "$bundle" ]]; then
+  if [[ -w "$bundle" && -w /Applications ]]; then
+    /bin/rm -rf "$bundle"
+  else
+    /usr/bin/osascript -e 'do shell script "/bin/rm -rf /Applications/DoubaoQQGateway.app" with administrator privileges'
+  fi
+fi
 echo "豆包版网关清理完成。"

@@ -24,7 +24,7 @@ With Inno Setup 6 installed, use `pwsh -File modules/windows-app/Build-Installer
 1. Prepare Node.js, WSL 2 and the dedicated `DoubaoSnowLuma` distribution. The wizard installs the official Doubao CLI via npm. Python and Pillow handle image processing.
 2. Sign in through the terminal, then check the account and model list. Enter the owner ID and a bot QQ ID dedicated to this gateway.
 3. Sign in to QQ in this edition’s container and verify OneBot connectivity and callbacks before adding conversations. The Hub uses `13789`, the optional LAN panel uses `13790`, the authenticated callback uses `13791` and OneBot HTTP uses `13000`.
-4. On quit, the keep-engine setting determines whether the app stops only the container or also stops its WSL instance.
+4. The two Windows editions use separate WSL distributions. Quitting stops only this edition’s container and idle distribution. If other containers are running in that distribution, the keep-running switch turns on temporarily. Turning it off prompts for confirmation on quit.
 
 The app stores data in `%LOCALAPPDATA%\Doubao QQ Gateway` and protects desktop credentials with the current user's DPAPI. The `doubao-qq-snowluma` container uses the named volumes `doubao-qq-snowluma-data`, `doubao-qq-snowluma-config` and `doubao-qq-snowluma-home`. Reinstalling reuses a matching registered distribution. A mismatched path or an unregistered nonempty directory stops setup. WB keeps its own `WorkBuddySnowLuma` distribution.
 

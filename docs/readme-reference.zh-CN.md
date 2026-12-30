@@ -6,7 +6,7 @@
 
 应用默认根目录为 `~/Library/Application Support/DoubaoQQGateway`。群聊使用 `runtime/group-workspaces/<群号>`，私聊使用 `runtime/private-workspaces/<QQ 号>`。将私聊显式关联到群时，两者共享群会话、模型、队列和群工作区。解除关联会恢复原私聊绑定，已进入群上下文的内容可能仍影响群内后续回答。
 
-每次启动 ACP 服务都通过 `doubao acp serve -C` 指定规范化目录。建立或加载会话时再次传入 `cwd`，校验返回路径，每轮提示写明当前目录和其他目录的访问边界。豆包桌面仍使用原有偏好，CLI 自行创建的目录可能出现在 `~/Doubao/chats` 下。
+每次启动 ACP 服务都通过 `doubao acp serve -C` 指定规范化目录。建立或加载会话时再次传入 `cwd`，校验返回路径，首轮说明当前目录与读取边界，变更、历史缺失或压缩后按需补发。豆包桌面仍使用原有偏好，CLI 自行创建的目录可能出现在 `~/Doubao/chats` 下。
 
 ## 哪些内容能恢复
 

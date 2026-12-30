@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - main
+      - codex/gateway-parity
   pull_request:
   workflow_dispatch:
 permissions:
@@ -28,6 +29,8 @@ jobs:
       - run: npm test
         timeout-minutes: 4
       - run: npm run audit:public
+      - if: runner.os == 'macOS'
+        run: swift test --package-path modules/macos-app
       - uses: actions/setup-dotnet@v4
         if: runner.os == 'Windows'
         with:

@@ -323,7 +323,21 @@ public actor RuntimeSupervisor {
         return "Colima 虚拟机已启动（容器尚未创建）。"
     }
 
-    public func stopQQRuntime(stopColima: Bool = true) async {
+    // Only running containers depend on the VM. A stopped installation must
+    // not keep the last gateway's Colima process alive.
+    public func otherRunningContainers() async -> [String]? {
+        guard let docker = detector.findExecutable(named: "docker"),
+              let result = try? await runner.run(executable: docker,
+                arguments: ["--context", paths.dockerContext, "ps", "--format", "{{.Names}}"],
+                currentDirectory: nil, extraEnv: [:], timeoutSeconds: 4),
+              result.succeeded else { return nil }
+        return result.stdout.split(whereSeparator: \.isWhitespace).map(String.init)
+            .filter { $0 != paths.snowlumaContainer }.sorted()
+    }
+
+    public typealias StopConfirmation = @MainActor @Sendable ([String]) -> Bool
+
+    public func stopQQRuntime(stopColima: Bool = true, confirmStop: StopConfirmation? = nil) async {
         await launchAgents.bootout(label: DeploymentDetector.qqRuntimePlistLabel)
         if let docker = detector.findExecutable(named: "docker"),
            let probe = try? await runner.run(executable: docker,
@@ -339,6 +353,16 @@ public actor RuntimeSupervisor {
             )
         }
         if stopColima, let colima = detector.findExecutable(named: "colima") {
+            // Re-probe after our container has stopped. Never stop a shared VM
+            // on a failed inventory, including during an unattended shutdown.
+            guard let others = await otherRunningContainers() else { return }
+            if let confirmStop {
+                guard await confirmStop(others) else { return }
+                if !others.isEmpty {
+                    guard let latest = await otherRunningContainers(),
+                          Set(latest).isSubset(of: Set(others)) else { return }
+                }
+            } else if !others.isEmpty { return }
             _ = try? await runner.run(
                 executable: colima,
                 arguments: ["stop", "--profile", paths.colimaProfile],
@@ -349,10 +373,10 @@ public actor RuntimeSupervisor {
         }
     }
 
-    public func stopAllServices(stopQQRuntime: Bool = true, stopColima: Bool = true) async {
+    public func stopAllServices(stopQQRuntime: Bool = true, stopColima: Bool = true, confirmStop: StopConfirmation? = nil) async {
         try? await stopHub()
         if stopQQRuntime {
-            await self.stopQQRuntime(stopColima: stopColima)
+            await self.stopQQRuntime(stopColima: stopColima, confirmStop: confirmStop)
         }
     }
 
@@ -373,15 +397,20 @@ public actor RuntimeSupervisor {
             .filter { $0 > 1 }
         guard !pids.isEmpty else { return }
 
+        func isOwnHub(_ pid: Int32) async -> Bool {
+            guard let result = try? await runner.run(
+                executable: "/bin/ps", arguments: ["-ww", "-p", String(pid), "-o", "command="],
+                currentDirectory: nil, extraEnv: [:], timeoutSeconds: 3
+            ), result.succeeded else { return false }
+            let command = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            let suffix = " " + paths.gatewayRoot.appendingPathComponent("src/server.js").path
+            guard command.hasSuffix(suffix) else { return false }
+            let binary = command.dropLast(suffix.count)
+            return binary == "node" || binary.hasSuffix("/node")
+        }
         var hubPids: [Int32] = []
         for pid in pids {
-            if let psRes = try? await runner.run(
-                executable: "/bin/ps",
-                arguments: ["-p", String(pid), "-o", "command="],
-                currentDirectory: nil,
-                extraEnv: [:],
-                timeoutSeconds: 3
-            ), psRes.succeeded, psRes.stdout.contains(paths.gatewayRoot.appendingPathComponent("src/server.js").path) {
+            if await isOwnHub(pid) {
                 hubPids.append(pid)
                 kill(pid, SIGTERM)
             }
@@ -393,7 +422,7 @@ public actor RuntimeSupervisor {
             if !anyAlive { break }
         }
         for pid in hubPids where kill(pid, 0) == 0 {
-            kill(pid, SIGKILL)
+            if await isOwnHub(pid) { kill(pid, SIGKILL) }
         }
     }
 

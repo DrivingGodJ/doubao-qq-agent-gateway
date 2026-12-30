@@ -62,7 +62,7 @@ struct UninstallSheetView: View {
             if let vm = report.items.first(where: { $0.id == "vm" }) {
                 dockerSubOptionRow(title: vm.title + " · " + UninstallService.formatByteCount(vm.bytes),
                                    subtitle: vm.detail, isOn: $options.removeColima)
-                    .disabled(!report.hasVM)
+                    .disabled(!report.hasVM || report.hasWB || scan == nil || scan?.others.isEmpty != true || scan?.conflict.isEmpty == false)
             }
             Text("单独删除容器、卷或镜像可能不会立即缩小虚拟磁盘，未计入空间估算。").font(.caption).foregroundStyle(.secondary)
         }

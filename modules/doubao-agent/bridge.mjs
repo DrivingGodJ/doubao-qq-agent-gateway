@@ -43,6 +43,12 @@ async function readMetadata(args, json = true) {
 
 async function checkAccount(force = false) {
   if (!force && Date.now() - checkedAt < 60000) return;
+  // All concurrent callers share a single login check and binding initialization.
+  accountProbe ??= probeAccount().finally(() => { accountProbe = undefined; });
+  return accountProbe;
+}
+let accountProbe;
+async function probeAccount() {
   const status = await readMetadata(["auth", "status"], false);
   const uid = /(?:用户\s*ID|User\s*ID)\s*[:：]\s*([\w.-]+)/iu.exec(status)?.[1];
   if (!uid) throw new Error("无法核验当前豆包账号，请先完成登录");
@@ -53,7 +59,13 @@ async function checkAccount(force = false) {
   checkedAt = Date.now();
 }
 
-async function catalog() {
+let catalogProbe;
+function catalog() {
+  catalogProbe ??= loadCatalog().finally(() => { catalogProbe = undefined; });
+  return catalogProbe;
+}
+
+async function loadCatalog() {
   const { models } = await runCli(["model", "list", "--json"]);
   if (!models?.length) throw new Error("豆包尚未提供模型目录");
   catalogModels = models;
@@ -231,8 +243,10 @@ async function prompt(turn, r) {
     const fixed = acp.fixed;
     const input = composePrompt(r, record, fixed);
     // A failed/cancelled change must not make a previous version look current.
-    if (input.changed && record.fixed) {
-      delete record.fixed;
+    if (input.changed && !record.ephemeral) {
+      // An interrupted change might already be in the CLI transcript. Keep
+      // the names so the next turn explicitly revokes removed instructions.
+      record.fixed = Object.fromEntries(Object.keys(input.hashes).map(name => [name, "pending"]));
       bindings.flush();
     }
     const result = await acp.request("session/prompt", { sessionId: record.sessionId,
@@ -252,7 +266,10 @@ async function prompt(turn, r) {
     return { error: { message: error.message, code: error.code } };
   } finally {
     const acp = pool.get(turn.threadId)?.acp;
-    if (acp) acp.turn = null;
+    if (acp) {
+      acp.turn = null;
+      pool.get(turn.threadId).last = Date.now();
+    }
     turns.delete(turn.threadId);
     trim();
   }

@@ -97,12 +97,25 @@ begin
   end;
 end;
 
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpSelectDir) and FileExists(AddBackslash(WizardDirValue) + 'WorkBuddyQQGateway.exe') then begin
+    MsgBox('此目录已有另一版 QQ 网关，请为两版选择不同的安装目录。', mbError, MB_OK);
+    Result := False;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   AppExe, ErrorFile: String;
   ExitCode: Integer;
 begin
   Result := '';
+  if FileExists(ExpandConstant('{app}\WorkBuddyQQGateway.exe')) then begin
+    Result := '此目录已有另一版 QQ 网关，请选择独立目录。';
+    exit;
+  end;
   AppExe := ExpandConstant('{app}\DoubaoQQGateway.exe');
   if FileExists(ExpandConstant('{app}\uninstall\unins000.exe')) and FileExists(AppExe) then begin
     ErrorFile := ExpandConstant('{tmp}\doubao-stop.txt');

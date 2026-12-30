@@ -41,14 +41,35 @@ internal sealed partial class GatewayRuntime
     internal static Task<bool> WaitForLinuxEngineAsync(CancellationToken cancellation = default) =>
         WslEngineSetup.EnsureRunningAsync(cancellation: cancellation);
 
-    public async Task ShutdownAsync(bool stopEngine = false, Action<string>? progress = null)
+    // The other gateway has a separate distro. Only processes using this
+    // engine are interrupted by terminating it. Never wake a stopped distro.
+    internal static async Task<string[]?> OtherRunningContainersAsync()
+    {
+        try
+        {
+            if (!WslEngineSetup.HasOwnedEngineDirectory() || ResolveDockerCommand() is not { } docker ||
+                !await WslEngineSetup.IsDistroRunningAsync(CancellationToken.None)) return null;
+            var names = await TryDockerAsync(docker, ["ps", "--format", "{{.Names}}"], timeout: EngineProbeTimeout);
+            return names?.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(n => n != DesktopSettings.Container).ToArray();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    public async Task ShutdownAsync(bool stopEngine = false, Action<string>? progress = null,
+        Func<string[], bool>? confirmStop = null)
     {
         shutdown.Cancel();
         progress?.Invoke("正在停止 SnowLuma 容器…");
         try { await Task.WhenAll(StopAsync(), StopOwnedSnowLumaAsync()); }
         finally
         {
-            if (stopEngine)
+            if (stopEngine && await OtherRunningContainersAsync() is { } others &&
+                (others.Length == 0 || (confirmStop?.Invoke(others) == true &&
+                    await OtherRunningContainersAsync() is { } latest && !latest.Except(others).Any())))
             {
                 progress?.Invoke("正在停止 WSL 轻量引擎（DoubaoSnowLuma）…");
                 await WslEngineSetup.StopAsync();

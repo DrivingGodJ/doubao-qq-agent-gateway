@@ -4,6 +4,31 @@ import Testing
 
 @Suite("Doubao uninstall scope")
 struct UninstallOptionsTests {
+    @Test func everySelectionPreservesUnrelatedChoices() {
+        for mask in 0..<256 {
+            var options = UninstallOptions()
+            options.removeContainer = mask & 1 != 0
+            options.removeVolumes = mask & 2 != 0
+            options.removeImages = mask & 4 != 0
+            options.removeColima = mask & 8 != 0
+            options.removeAppData = mask & 16 != 0
+            options.removeApp = mask & 32 != 0
+            options.removePreferences = mask & 64 != 0
+            options.removeKeychain = mask & 128 != 0
+            let args = UninstallService.buildScriptArguments(for: options)
+            #expect(args.contains("--remove-container") == (mask & 15 != 0))
+            #expect(args.contains("--remove-volumes") == (mask & 10 != 0))
+            #expect(args.contains("--remove-images") == (mask & 12 != 0))
+            #expect(args.contains("--remove-colima") == (mask & 8 != 0))
+            #expect(args.contains("--remove-app-data") == (mask & 16 != 0))
+            #expect(args.contains("--remove-app") == (mask & 32 != 0))
+            #expect(args.contains("--remove-preferences") == (mask & 64 != 0))
+            #expect(args.contains("--remove-keychain") == (mask & 128 != 0))
+            #expect(args.contains("--acknowledge-shared-vm") == options.removeColima)
+            #expect(options.hasAnySelection == (mask != 0))
+        }
+    }
+
     @Test func appOnlyPreservesAccountAndData() {
         let options = UninstallOptions()
         #expect(UninstallService.buildScriptArguments(for: options) == ["--yes", "--remove-app"])

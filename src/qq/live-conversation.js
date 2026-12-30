@@ -1,3 +1,4 @@
+import { readPublicImage } from "./link-reader.js";
 import { readFile } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { createHash } from "node:crypto";
@@ -44,7 +45,7 @@ function detectImageMimeType(buffer, headerValue = "") {
   throw new Error("无法识别为支持的静态或动态图片格式");
 }
 
-async function fetchBoundedImageBase64(rawUrl, { fetchImpl = fetch, maxBytes = MAX_QZONE_IMAGE_BYTES, timeoutMs = QZONE_IMAGE_FETCH_TIMEOUT_MS } = {}) {
+async function fetchBoundedImageBase64(rawUrl, { fetchImpl = null, maxBytes = MAX_QZONE_IMAGE_BYTES, timeoutMs = QZONE_IMAGE_FETCH_TIMEOUT_MS } = {}) {
   let parsed;
   try {
     parsed = new URL(String(rawUrl || "").trim());
@@ -54,9 +55,15 @@ async function fetchBoundedImageBase64(rawUrl, { fetchImpl = fetch, maxBytes = M
   if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) {
     throw new Error("仅支持公开 HTTP/HTTPS 图片链接");
   }
+  if (!fetchImpl) {
+    const { bytes, headers } = await readPublicImage(parsed.href, { maxBytes, signal: AbortSignal.timeout(timeoutMs) });
+    if (!bytes.length) throw new Error("图片内容为空");
+    const mimeType = detectImageMimeType(bytes, headers["content-type"]);
+    return { mimeType, base64: bytes.toString("base64"), bytes: bytes.length };
+  }
   const response = await fetchImpl(parsed.href, {
     method: "GET",
-    redirect: "follow",
+    redirect: "error",
     signal: AbortSignal.timeout(timeoutMs)
   });
   if (!response?.ok) {
@@ -169,7 +176,7 @@ export function createLiveConversationTools({
   readOnlyContextMessages = [], messageReader = new QqMessageReader({ oneBot, mediaDownloader, mediaRoot }), onEvent = () => {},
   scheduledTask = false, qzoneActions = null, readSharedContext = null,
   sourceContexts = [], sourceGroupId = null, sourceReadContent = "", requireSourceRead = false, isSourceRecalled = null,
-  humanPacing = false, pacingConfig = DEFAULT_HUMAN_PACING, pacingRandom = Math.random, fetchImpl = fetch
+  humanPacing = false, pacingConfig = DEFAULT_HUMAN_PACING, pacingRandom = Math.random, fetchImpl = null
 }) {
   if (mediaDownloader && !messageReader.mediaDownloader) messageReader.mediaDownloader = mediaDownloader;
   if (mediaRoot && !messageReader.mediaRoot) messageReader.mediaRoot = mediaRoot;

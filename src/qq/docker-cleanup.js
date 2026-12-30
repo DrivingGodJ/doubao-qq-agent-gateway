@@ -41,12 +41,7 @@ export async function inspectResources(connection, run = execute) {
     "{{.Image}}\t{{range .Mounts}}{{.Name}}|{{end}}", ...others)) : [];
   const usedImages = new Set(used.map(line => line.split("\t")[0]));
   const sharedVolumes = used.some(line => line.split("\t")[1]?.split("|").some(vol => spec.volumes.includes(vol)));
-  // If the user previously removed the container, offer a single unambiguous
-  // SnowLuma tag only. Never choose between different images by guesswork.
-  if (!hasContainer) {
-    const candidates = images.filter(line => /(?:^|\/)snowluma(?:-local)?:[^<>/]+$/iu.test(line.split("\t")[1]));
-    if (candidates.length === 1) [imageId, image] = candidates[0].split("\t");
-  }
+  // A lone tag without an owned container is not evidence of ownership.
   const imageShared = Boolean(imageId && usedImages.has(imageId));
   const imageEligible = Boolean(image && !imageShared && !conflict &&
     /^[\w\d][\w./:@-]+$/u.test(image) && /^sha256:[a-f0-9]{64}$/u.test(imageId) &&

@@ -12,12 +12,12 @@ public enum OnboardingStep: Int, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .detectMode: return "环境检测与模式选择"
-        case .runtimeDependencies: return "运行环境准备"
-        case .doubaoLogin: return "Doubao 账号登录"
-        case .vmAndContainer: return "初始化 QQ 虚拟机与容器"
-        case .qqScanAndOneBot: return "QQ 小号扫码与 OneBot 对接"
-        case .permissionsAndLaunch: return "权限、人格与开机自启"
+        case .detectMode: return "环境检测"
+        case .runtimeDependencies: return "运行依赖"
+        case .doubaoLogin: return "豆包 登录"
+        case .vmAndContainer: return "虚拟机与容器"
+        case .qqScanAndOneBot: return "QQ 与 OneBot"
+        case .permissionsAndLaunch: return "权限与启动"
         }
     }
 }
@@ -227,6 +227,14 @@ public final class OnboardingOrchestrator {
         case .permissionsAndLaunch:
             return true
         }
+    }
+
+    // A saved step is a navigation hint, not evidence that a login or a
+    // running container survived the restart.
+    public func resumeStep(upTo target: OnboardingStep, isQQOnline: Bool) -> OnboardingStep {
+        OnboardingStep.allCases.first {
+            $0.rawValue < target.rawValue && !canAdvance(from: $0, isQQOnline: isQQOnline)
+        } ?? target
     }
 
     public func canAdvanceConsideringPriorSteps(from step: OnboardingStep, isQQOnline: Bool) -> Bool {
@@ -964,7 +972,7 @@ public final class OnboardingOrchestrator {
                     "--cap-add=SYS_PTRACE",
                     "--security-opt", "seccomp=unconfined",
                     "--ulimit", "core=0:0",
-                    "-e", "VNC_PASSWD=\(vncPass)",
+                    "-e", "VNC_PASSWD",
                     "--label", "local.doubao.qq-agent-gateway.owner=1"
                 ] + DeploymentDetector.volumeBindings.flatMap { ["-v", $0] } + [
                     "-p", "127.0.0.1:13000:3000",
@@ -975,7 +983,7 @@ public final class OnboardingOrchestrator {
                     resolvedImageTag
                 ],
                 currentDirectory: nil,
-                extraEnv: [:],
+                extraEnv: ["VNC_PASSWD": vncPass],
                 timeoutSeconds: 120
             )
             appendLog(runRes.stdout)
@@ -1421,6 +1429,14 @@ public final class OnboardingOrchestrator {
 
     public func finishOnboarding(supervisor: RuntimeSupervisor, appState: AppState) async -> Bool {
         guard !isBusy else { return false }
+        if !dryRun && currentStep == .permissionsAndLaunch {
+            let required = resumeStep(upTo: currentStep, isQQOnline: appState.isQQOneBotOnline)
+            if required != currentStep {
+                currentStep = required
+                lastError = "请重新检查「\(required.title)」，完成后再启动。"
+                return false
+            }
+        }
         isBusy = true
         activeTaskKey = "finish"
         activeTaskStatus = "正在启动后台网关并连接主界面…"

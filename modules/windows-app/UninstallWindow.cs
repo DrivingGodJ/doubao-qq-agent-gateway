@@ -166,14 +166,14 @@ internal sealed class UninstallWindow : Window
         try
         {
             var users = WslEngineSetup.OtherWslUsers();
-            hasSystem = WslEngineSetup.HasSystemWsl();
+            hasSystem = users.Length == 0 && WslEngineSetup.HasSystemWsl();
             hasEngine = WslEngineSetup.HasOwnedEngineDirectory();
             if (!hasEngine && (WslEngineSetup.IsDistroRegistered() || Directory.Exists(WslEngineSetup.EngineDirectory)))
             {
                 hasSystem = false;
                 notes.Add("有同名实例或未注册的磁盘，归属未确认。已禁用虚拟环境清理。");
             }
-            notes.Add(users.Length > 0 ? "检测到可能依赖 WSL 的项目：" + string.Join("、", users) + "。建议保留系统 WSL。"
+            notes.Add(users.Length > 0 ? "检测到可能依赖 WSL 的项目：" + string.Join("、", users) + "。已禁用系统 WSL 卸载。"
                 : "当前用户下未发现其他 WSL 使用者。建议保留系统 WSL，扫描不覆盖其他账户。");
             (var count, dumpBytes) = await Task.Run(() => WslEngineSetup.CleanupQqCrashDumps(preview: true));
             hasDumps = count > 0;

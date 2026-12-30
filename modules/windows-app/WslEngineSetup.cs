@@ -326,6 +326,18 @@ internal static partial class WslEngineSetup
                 progress(new("复用已有的 DoubaoSnowLuma，保留容器与 QQ 数据卷。"));
                 if (!HasOwnedEngineDirectory())
                     throw new IOException("同名 WSL 实例的目录与本应用不符，已停止配置。");
+                // A previous import can have succeeded just before apk lost its connection.
+                // Repair in place without replacing the virtual disk or reconfiguring a healthy distro.
+                var ready = await RunWslInDistroAsync(["sh", "-c",
+                    "if command -v dockerd >/dev/null && command -v docker >/dev/null; then echo ready; else echo incomplete; fi"],
+                    TimeSpan.FromSeconds(20), cancellation);
+                if (ready.Trim() == "incomplete")
+                {
+                    progress(new("正在继续上次中断的 Docker 安装…"));
+                    await WriteLinuxFileAsync("/etc/wsl.conf", WslConfContent, executable: false, cancellation);
+                    await InstallDockerPackagesAsync(progress, cancellation);
+                    engineConfigSynced = false;
+                }
                 await EnsureRunningCoreAsync(progress, cancellation);
                 return "已有的 DoubaoSnowLuma 已就绪。";
             }
@@ -502,6 +514,9 @@ internal static partial class WslEngineSetup
 
     internal static async Task UninstallSystemWslAsync(CancellationToken cancellation = default)
     {
+        // Re-check just before destructive work, even for a stale installer selection.
+        var users = OtherWslUsers();
+        if (users.Length > 0) throw new IOException("以下项目仍可能依赖 WSL，请保留系统 WSL：" + string.Join("、", users));
         if (IsDistroRegistered() || Directory.Exists(EngineDirectory)) await UninstallAsync(cancellation);
         if (!HasSystemWsl()) return;
 
@@ -563,7 +578,8 @@ internal static partial class WslEngineSetup
             }
             catch (IOException error)
             {
-                WindowsDependencySetup.Log(LogFile, "Syncing WSL engine config failed: " + error.Message);
+                if (!alreadyReady) StopKeepAlive();
+                throw new IOException("写入轻量引擎配置失败，已保留虚拟磁盘，请重试。", error);
             }
             engineConfigSynced = true;
         }

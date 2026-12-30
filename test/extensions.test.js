@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { symlink, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ExtensionCatalog } from "../src/extensions/catalog.js";
@@ -183,4 +183,18 @@ test("an unreadable grant file suspends extensions without overwriting user data
   await assert.rejects(broken.snapshot(), /permissions.json/);
   await assert.rejects(broken.change(install), /permissions.json/);
   assert.equal(await readFile(catalog.file, "utf8"), "{");
+});
+
+test("a replaced MCP config cannot redirect to another extension's file", async t => {
+  const { home, catalog } = await fixture(t);
+  await catalog.change(install);
+  const file = join(home, "store", "mcp", "example", "server.json");
+  const alternate = join(home, "other.json");
+  await writeFile(alternate, JSON.stringify(service));
+  await rm(file);
+  try { await symlink(alternate, file); }
+  catch (e) { if (e.code === "EPERM") return t.skip("Symlink privilege unavailable"); throw e; }
+  const view = await catalog.turn(context(direct));
+  assert.deepEqual(Object.keys(view.servers), []);
+  assert.equal(view.list.length, 0);
 });

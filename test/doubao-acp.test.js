@@ -78,7 +78,7 @@ else if (args[0] === "acp") {
     }
     if (method === "session/prompt") {
       const text = p.prompt[0].text;
-      if (!text.includes("[gateway:") || !text.includes(JSON.stringify(process.cwd()))) process.exit(11);
+      if (!fs.existsSync(submitted) && (!text.includes("[gateway:") || !text.includes(JSON.stringify(process.cwd())))) process.exit(11);
       fs.appendFileSync(submitted, JSON.stringify(text)+"\n");
       if (text.includes("fail-turn")) return output({id,error:{code:-32001,message:"simulated error"}});
       if (text.includes("cancel-turn")) return output({id,result:{stopReason:"cancelled"}});
@@ -130,7 +130,8 @@ test("ACP startup coalesces, verifies cwd, filters secrets and resumes without r
     await agent.resumeThread(threadId, { cwd });
     assert.equal(JSON.parse(readFileSync(ledger))[threadId].sessionId, "mock-session");
     assert.equal((await agent.runTurn(request)).text, "reply-ok");
-    assert.doesNotMatch(read().at(-1), /unique-persona|unique-extension/u);
+    assert.doesNotMatch(read().at(-1), /unique-persona|unique-extension|\[gateway:|工作区/u);
+    assert.equal(read().at(-1), "【当前轮次】\n\nhi");
     agent.setSystemPrompt("unique-persona-v2");
     await agent.runTurn(request);
     assert.match(read().at(-1), /unique-persona-v2/u);

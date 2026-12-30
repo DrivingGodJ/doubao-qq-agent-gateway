@@ -252,6 +252,10 @@ public final class UninstallService: Sendable {
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stagedScript.path)
 
         var args = Self.buildScriptArguments(for: normalized)
+        if normalized.removeContainer && !normalized.removeColima &&
+            !appState.keepColimaRunningOnQuit && !appState.peerIsRunning() {
+            args.append("--stop-idle-vm")
+        }
         args += ["--wait-pid", String(ProcessInfo.processInfo.processIdentifier)]
         if let helper = dockerHelper { args += ["--docker-helper", helper.path] }
         let escapedArgs = args.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
@@ -276,7 +280,7 @@ public final class UninstallService: Sendable {
 
         appState.skipServiceShutdownOnNextQuit = false
         Task { @MainActor in
-            await appState.performFullShutdown(stopQQRuntime: true, stopColima: false)
+            await appState.performFullShutdown(stopQQRuntime: true, stopColima: normalized.removeContainer ? false : nil)
             NSApp.terminate(nil)
         }
     }

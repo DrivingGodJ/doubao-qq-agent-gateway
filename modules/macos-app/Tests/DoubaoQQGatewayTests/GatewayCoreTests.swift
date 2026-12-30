@@ -333,6 +333,8 @@ struct GatewayCoreTests {
         orchestrator.oneBotSynced = true
         #expect(orchestrator.canAdvance(from: .qqScanAndOneBot, isQQOnline: false) == false)
         #expect(orchestrator.canAdvance(from: .qqScanAndOneBot, isQQOnline: true) == true)
+        #expect(orchestrator.resumeStep(upTo: .permissionsAndLaunch, isQQOnline: false).rawValue <= OnboardingStep.qqScanAndOneBot.rawValue)
+        #expect(orchestrator.resumeStep(upTo: .detectMode, isQQOnline: true) == .detectMode)
     }
 
     @Test("OnboardingOrchestrator resolves SnowLuma mirror presets and falls back on pull failure")

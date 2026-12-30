@@ -84,7 +84,7 @@ cat > "$RESOURCES_DIR/welcome.html" <<'HTML'
 <h2>欢迎安装 Doubao QQ Gateway</h2>
 <p>本安装程序将把 <strong>DoubaoQQGateway.app</strong> 安装至您的「应用程序」目录（<code>/Applications</code>）。</p>
 <ul>
-  <li><strong>双开提示</strong>　可与 WorkBuddy 版共用 Colima。请在两版设置中都勾选退出时保留虚拟机，两套容器使用不同的机器人 QQ。</li>
+  <li><strong>双开提示</strong>　两版请使用不同的机器人 QQ。检测到另一版运行时，退出会自动保留共用的 Colima 虚拟机。最后一版退出时默认关闭空闲虚拟机。</li>
   <li><strong>豆包账号</strong>　向导检查 Node.js 和官方 CLI，登录后自动读取模型目录。</li>
   <li><strong>人格导入导出</strong>　支持在「设置 → 人格与全局模型」中导出或导入人格备份文件（兼容 <code>.laodai-persona.json</code>）。</li>
   <li><strong>局域网广播控制面板</strong>　可在「设置 → 局域网面板」中开启独立密码登录网页，方便同局域网设备调整参数。</li>
