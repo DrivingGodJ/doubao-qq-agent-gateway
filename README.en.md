@@ -2,13 +2,15 @@
 
 # Doubao QQ Gateway
 
-Run QQ group and private conversations through the official Doubao CLI. This edition branches from WorkBuddy QQ Gateway 0.4.3 (`8ad22df`) and includes the native macOS interface, web console and Windows source. Doubao accepts tasks over ACP. The gateway selects messages, manages workspaces and checks permissions and reply destinations.
+Run QQ group and private conversations through the official Doubao CLI. This edition branches from WorkBuddy QQ Gateway 0.4.3 (`8ad22df`) and includes native macOS and Windows clients and a web console. Doubao accepts tasks over ACP. The gateway selects messages, manages workspaces and checks permissions and reply destinations.
+
+[Download the installer](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/releases/latest) · Choose `arm64.pkg` for macOS 14+ on Apple silicon or `win-x64-setup.exe` for Windows x64. Sign in to a GitHub account with access to this repository. Check the download against `SHA256SUMS.txt` on the release page.
 
 [Setup and permissions](docs/GUIDE.en.md) · [Mac coexistence](docs/MACOS_VM_DEPLOYMENT.md) · [Recovery](docs/readme-reference.zh-CN.md) · [Windows](docs/WINDOWS.en.md) · [Windows handoff in Chinese](docs/WINDOWS_HANDOFF.zh-CN.md) · [Security](SECURITY.md)
 
 ## Start on macOS
 
-1. Open `DoubaoQQGateway.app` in the local `dist` folder or run `DoubaoQQGateway-Installer.pkg`. This development build uses an ad hoc app signature. The installer is unsigned and has no notarization.
+1. Run the downloaded `.pkg` and open **Doubao QQ Gateway** from Applications. The app uses an ad hoc signature. The installer is unsigned and has no notarization.
 2. Check Node.js, Doubao CLI login and Colima in the setup wizard. If WorkBuddy is already running, select the existing SnowLuma image. Expand the container details to inspect all three dedicated volumes.
 3. Set the owner and bot QQ IDs. Use a second bot account when running both editions. Apply the separate OneBot configuration, sign in through this edition’s QR desktop and verify connectivity.
 4. Add approved groups and private contacts before enabling replies and dispatch.
@@ -27,7 +29,9 @@ Both editions share the `snowluma` VM. Closing the window leaves the app in the 
 
 ## Installation and removal
 
-Windows uses separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Reinstalling checks and reuses the existing Doubao instance. On either platform, remove only the app or select QQ containers, volumes and images separately. The wizard reports other detected users of shared resources. VM removal is blocked if the other edition or its data is detected. Removing system WSL can disable other Windows applications. Both options start unchecked.
+The Windows installer is unsigned. Verify its checksum, run the `.exe` and follow the [Windows setup guide](docs/WINDOWS.en.md). The two editions use separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Reinstalling checks and reuses the existing Doubao instance.
+
+On either platform, remove only the app or select QQ containers, volumes and images separately. The wizard reports other detected users of shared resources. VM removal is blocked if the other edition or its data is detected. Removing system WSL can disable other Windows applications. Both options start unchecked.
 
 ## Features
 

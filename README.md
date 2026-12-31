@@ -2,13 +2,15 @@
 
 # 豆包 QQ 网关
 
-用豆包官方 CLI 处理 QQ 群聊和私聊。基于 WorkBuddy 网关 0.4.3（`8ad22df`）独立开发，保留 macOS 原生界面、网页控制台和 Windows 客户端源码。豆包通过 ACP 接收任务，网关负责选取消息、维护工作区、核验权限和发送目标。
+用豆包官方 CLI 处理 QQ 群聊和私聊。基于 WorkBuddy 网关 0.4.3（`8ad22df`）独立开发，提供 macOS 和 Windows 原生客户端及网页控制台。豆包通过 ACP 接收任务，网关负责选取消息、维护工作区、核验权限和发送目标。
+
+[下载安装包](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/releases/latest) · macOS 14+（Apple 芯片）选 `arm64.pkg`，Windows x64 选 `win-x64-setup.exe`。登录有仓库访问权限的 GitHub 账号后可下载。校验值见同页的 `SHA256SUMS.txt`。
 
 [接入与权限](docs/GUIDE.zh-CN.md) · [Mac 双开](docs/MACOS_VM_DEPLOYMENT.md) · [会话恢复](docs/readme-reference.zh-CN.md) · [Windows](docs/WINDOWS.zh-CN.md) · [Windows 测试交接](docs/WINDOWS_HANDOFF.zh-CN.md) · [安全说明](SECURITY.md)
 
 ## 在 Mac 上开始
 
-1. 从本地 `dist` 打开 `DoubaoQQGateway.app`，或使用 `DoubaoQQGateway-Installer.pkg` 安装。此开发版采用本机临时签名，安装包未签名、未公证。
+1. 打开下载的 `.pkg`，按提示安装后从「应用程序」启动 **Doubao QQ Gateway**。应用采用本地临时签名，安装包未签名、未公证。
 2. 在向导中检查 Node.js、豆包 CLI 登录和 Colima。已运行 WorkBuddy 的 Mac 可以直接选择现有的 SnowLuma 镜像。展开「独立容器」可核对三个专用数据卷。
 3. 填写管理员与机器人 QQ 号。双开要给豆包版准备另一个机器人号。让向导写入独立的 OneBot 配置，在本版扫码桌面登录并验证连通性。
 4. 在会话列表添加获准接入的群和私聊，再开启回复和派发。
@@ -27,7 +29,9 @@
 
 ## 安装与卸载
 
-Windows 版分别使用 `DoubaoSnowLuma` 和 `WorkBuddySnowLuma`，重复安装豆包版会核对并复用已有实例。两个平台都可以只卸载程序，或分别清理 QQ 容器、数据卷和镜像。卸载向导会提示其他软件的使用情况。检测到另一版安装或数据时，会阻止删除 Mac 共享虚拟机。卸载系统 WSL 会影响其他依赖它的应用。两项默认关闭。
+Windows 安装包未签名。核对校验值后运行 `.exe`，按[Windows 向导](docs/WINDOWS.zh-CN.md)完成配置。两版分别使用 `DoubaoSnowLuma` 和 `WorkBuddySnowLuma`，重复安装豆包版会核对并复用已有实例。
+
+两个平台都可以只卸载程序，或分别清理 QQ 容器、数据卷和镜像。卸载向导会提示其他软件的使用情况。检测到另一版安装或数据时，会阻止删除 Mac 共享虚拟机。卸载系统 WSL 会影响其他依赖它的应用。两项默认关闭。
 
 ## 主要功能
 

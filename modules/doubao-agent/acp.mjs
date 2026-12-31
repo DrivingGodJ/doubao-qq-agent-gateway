@@ -78,7 +78,7 @@ export class Acp {
       }
     });
     this.ready = this.request("initialize", { protocolVersion: 1, clientCapabilities: {},
-      clientInfo: { name: "doubao-qq-gateway", version: "0.4.3" } });
+      clientInfo: { name: "doubao-qq-gateway", version: "0.4.4" } });
   }
   send(payload) {
     if (!this.closed) this.process.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...payload }) + "\n");
