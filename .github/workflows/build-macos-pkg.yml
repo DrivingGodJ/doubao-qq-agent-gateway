@@ -8,6 +8,10 @@ on:
         required: false
         default: "0.4.3"
         type: string
+      workbuddy_commit:
+        description: Optional full SHA of the public WorkBuddy gateway for a dual-install test
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -44,3 +48,31 @@ jobs:
           name: macos-pkg-${{ inputs.version }}
           path: dist/DoubaoQQGateway-${{ inputs.version }}-arm64.pkg
           if-no-files-found: error
+
+      - name: Validate optional WorkBuddy revision
+        if: inputs.workbuddy_commit != ''
+        env:
+          REVISION: ${{ inputs.workbuddy_commit }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || exit 2
+      - uses: actions/checkout@v4
+        if: inputs.workbuddy_commit != ''
+        with:
+          repository: DrivingGodJ/workbuddy-qq-agent-gateway
+          ref: ${{ inputs.workbuddy_commit }}
+          path: peer-source
+          persist-credentials: false
+      - name: Build the selected peer package
+        if: inputs.workbuddy_commit != ''
+        working-directory: peer-source
+        run: |
+          npm ci --ignore-scripts
+          mkdir -p build
+          cp -R ../build/voice build/
+          ./modules/macos-app/Scripts/build-app.sh --dev
+          ./modules/macos-app/Scripts/build-pkg.sh
+      - name: Verify installation in both orders when a peer is supplied
+        run: |
+          packages=(dist/DoubaoQQGateway-Installer.pkg)
+          if [[ -d peer-source ]]; then packages+=(peer-source/dist/WorkBuddyQQGateway-Installer.pkg); fi
+          /bin/zsh test/macos-installer/Smoke.zsh "${packages[@]}"

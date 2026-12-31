@@ -186,7 +186,7 @@ export class DoubaoClient {
     this.nextRequestId = 1;
     this.lastRequestMethod = null;
     this.pendingRequests = new Map();
-    this.dispatch = new TurnDispatch();
+    this.dispatch = new TurnDispatch(() => new DoubaoTurnCancelledError());
     this.activeByThread = new Map();
     this.activeByTurn = new Map();
     this.activeByGroup = new Map();
@@ -303,6 +303,7 @@ export class DoubaoClient {
         server.once("error", reject);
         server.listen(0, "127.0.0.1", resolve);
       });
+      if (this.dispatch.closed) throw new DoubaoTurnCancelledError();
       this.mcpGateway = server;
       this.mcpEndpoint = `http://127.0.0.1:${server.address().port}/call`;
     } catch (error) {
@@ -374,6 +375,7 @@ export class DoubaoClient {
   }
 
   async ensureProcess() {
+    if (this.dispatch.closed) throw new DoubaoTurnCancelledError();
     if (this.startPromise) return this.startPromise;
     if (this.isChildAlive() && this.initialized) return;
     this.startPromise = this.startProcess();
@@ -390,6 +392,7 @@ export class DoubaoClient {
     this.stderr = "";
     this.initialized = false;
     await mkdir(this.cwd, { recursive: true, mode: 0o700 });
+    if (this.dispatch.closed) throw new DoubaoTurnCancelledError();
     const child = spawn(process.execPath, [this.bridgePath], {
       cwd: this.cwd,
       env: this.childEnv(),
@@ -449,8 +452,11 @@ export class DoubaoClient {
     terminateBridgeTree(child, signal, options);
   }
 
-  async requestWithAutoRestart(method, params, timeoutMs = 120_000) {
+  async requestWithAutoRestart(method, params, timeoutMs = 120_000, signal) {
+    signal?.throwIfAborted();
     await this.ensureProcess();
+    signal?.throwIfAborted();
+    if (this.dispatch.closed) throw new DoubaoTurnCancelledError();
     const attemptChild = this.child;
     try {
       return await this.request(method, params, timeoutMs);
@@ -523,6 +529,7 @@ export class DoubaoClient {
     } catch (error) {
       // One continuation inside the original queued job, never a new session or
       // a concurrent writer. All side-effecting/uncertain turns fail closed.
+      prepared.recoverySignal?.throwIfAborted();
       const context = prepared.qqToolContext;
       if (!context || !["DOUBAO_IDLE_TIMEOUT", "DOUBAO_TRANSIENT_UPSTREAM"].includes(error.code) || !error.safeToRetry
         || context.failed || context.ended || context.canRead?.() === false) throw error;
@@ -586,7 +593,7 @@ export class DoubaoClient {
         revision: extensions.revision, manage: extensions.manage
       } : null,
       systemPrompt: /^(?:sticker-(?:label|prune)|persona-style)-/u.test(String(threadId)) ? "" : this.systemPrompt,
-    }).catch((error) => {
+    }, undefined, recoverySignal).catch((error) => {
       this.dispatch.abort(threadId);
       this.diagnostics.finish(String(threadId), error);
       this.onTurnEvent({ type: "agent-finished", groupId: String(groupId), threadId: String(threadId) });
@@ -602,7 +609,9 @@ export class DoubaoClient {
     }
     if (recoverySignal?.aborted) {
       this.dispatch.abort(threadId);
-      await this.request("turn/interrupt", { threadId, turnId }, 30_000);
+      this.diagnostics.finish(String(threadId), recoverySignal.reason);
+      this.onTurnEvent({ type: "agent-finished", groupId: String(groupId), threadId: String(threadId) });
+      await this.request("turn/interrupt", { threadId, turnId }, 15_000).catch(() => {});
       throw new DoubaoTurnCancelledError();
     }
 
@@ -718,10 +727,11 @@ export class DoubaoClient {
   }
 
   async interruptGroup(groupId) {
+    const reserved = this.dispatch.interrupt(groupId);
     const recovery = [...this.recoveries.values()].find((item) => item.groupId === String(groupId));
     recovery?.controller.abort();
     const active = this.activeByGroup.get(String(groupId));
-    if (!active) return Boolean(recovery);
+    if (!active) return reserved || Boolean(recovery);
     active.cancelRequested = true;
     clearTimeout(active.timeout);
     clearTimeout(active.progressTimeout);
@@ -777,7 +787,7 @@ export class DoubaoClient {
   async deleteThread(threadId, { purgeProject = false, cwd = null, ephemeral = false, deletePersistent = false } = {}) {
     const id = String(threadId || "");
     if (!id) throw new Error("Doubao thread id is required");
-    if (this.activeByThread.has(id) || this.recoveries.has(id)) throw new Error(`Doubao thread ${id} still has a running turn`);
+    if (this.dispatch.hasThread(id) || this.activeByThread.has(id) || this.recoveries.has(id)) throw new Error(`Doubao thread ${id} still has a running turn`);
     return this.requestWithAutoRestart("thread/delete", {
       threadId: id,
       purgeProject: Boolean(purgeProject),
@@ -788,6 +798,7 @@ export class DoubaoClient {
   }
 
   async close() {
+    this.dispatch.close();
     for (const recovery of this.recoveries.values()) recovery.controller.abort();
     for (const active of this.activeByTurn.values()) {
       this.finishTurn(active, new Error("Doubao client is shutting down"));
@@ -819,7 +830,18 @@ export class DoubaoClient {
         else this.killBridgeProcess(child);
       });
     }
-    if (this.mcpGateway) await new Promise((resolve) => this.mcpGateway.close(resolve));
+    // The child can disappear before replying to initialize or turn/start.
+    // No pending RPC or partially received local HTTP call may delay quit.
+    for (const pending of this.pendingRequests.values()) {
+      clearTimeout(pending.timeout);
+      pending.reject(new DoubaoTurnCancelledError());
+    }
+    this.pendingRequests.clear();
+    const server = this.mcpGateway;
+    if (server) await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections?.();
+    });
     this.mcpGateway = null;
     this.mcpEndpoint = null;
   }
