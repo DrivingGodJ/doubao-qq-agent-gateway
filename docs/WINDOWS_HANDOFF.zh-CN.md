@@ -1,12 +1,14 @@
 # 豆包 QQ 网关 · Windows 测试交接
 
-[私有仓库](https://github.com/DrivingGodJ/doubao-qq-agent-gateway) · [自动测试](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/check.yml) · [Windows 安装包](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml)
+[项目首页](https://github.com/DrivingGodJ/doubao-qq-agent-gateway) · [自动测试](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/check.yml) · [Windows 安装包](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml)
 
 目标是在 Windows x64 上验证豆包版可独立安装、续接、收发和退出，同时保留正在使用的 WorkBuddy 网关。原版代码基线为 0.4.3（`8ad22df`）。仓库只提供程序和公开模板。严禁把旧版 QQ 登录卷、白名单、私聊、真实配置、口令或二维码放进仓库和调试报告。
 
+日常安装请从 [GitHub Releases](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/releases/latest) 下载 Windows x64 安装包和校验文件。下文的工作流压缩包用于测试指定提交。
+
 ## 1. 先跑不依赖账号的测试
 
-在已登录目标 GitHub 账号的 PowerShell 里执行。源码构建需要 Node.js 22+、npm 和 .NET 10 SDK。附件测试另需 Python 3，CI 使用 3.13。运行现成安装包可以跳过本地编译。
+在 PowerShell 中执行。通过 GitHub CLI 查询工作流时需要登录。源码构建需要 Node.js 22+、npm 和 .NET 10 SDK。附件测试另需 Python 3，CI 使用 3.13。运行现成安装包可以跳过本地编译。
 
 ```powershell
 gh repo clone DrivingGodJ/doubao-qq-agent-gateway

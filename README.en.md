@@ -1,62 +1,67 @@
-[简体中文](README.md) | **English**
+<p align="right"><a href="README.md">简体中文</a> · <strong>English</strong></p>
 
-# Doubao QQ Gateway
+<h1 align="center"><img src="docs/assets/hero-banner.svg" width="100%" alt="Doubao QQ Gateway"></h1>
 
-Run QQ group and private conversations through the official Doubao CLI. This edition branches from WorkBuddy QQ Gateway 0.4.3 (`8ad22df`) and includes native macOS and Windows clients and a web console. Doubao accepts tasks over ACP. The gateway selects messages, manages workspaces and checks permissions and reply destinations.
+<p align="center">Use Doubao in QQ chats to summarize updates and handle files with your account’s model settings.</p>
 
-[Download the installer](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/releases/latest) · Choose `arm64.pkg` for macOS 14+ on Apple silicon or `win-x64-setup.exe` for Windows x64. Sign in to a GitHub account with access to this repository. Check the download against `SHA256SUMS.txt` on the release page.
+<p align="center">
+  <a href="https://github.com/DrivingGodJ/doubao-qq-agent-gateway/releases/latest"><strong>Download</strong></a> ·
+  <a href="docs/GUIDE.en.md">Guide</a> ·
+  <a href="https://github.com/DrivingGodJ/workbuddy-qq-agent-gateway/blob/main/README.en.md"><strong>WorkBuddy edition ↗</strong></a>
+</p>
 
-[Setup and permissions](docs/GUIDE.en.md) · [Mac coexistence](docs/MACOS_VM_DEPLOYMENT.md) · [Recovery](docs/readme-reference.zh-CN.md) · [Windows](docs/WINDOWS.en.md) · [Windows handoff in Chinese](docs/WINDOWS_HANDOFF.zh-CN.md) · [Security](SECURITY.md)
+<a href="docs/screenshots/workspace-macos.png"><img src="docs/screenshots/workspace-macos.png" width="100%" alt="Doubao on macOS drafting an event notice from group messages. The inspector shows Always Allow and the QQ file scope."></a>
+<p align="center"><sub>Native macOS app · v0.4.4 · Chinese interface with sample data · Click to enlarge</sub></p>
 
-## Start on macOS
+## Choose an edition
 
-1. Run the downloaded `.pkg` and open **Doubao QQ Gateway** from Applications. The app uses an ad hoc signature. The installer is unsigned and has no notarization.
-2. Check Node.js, Doubao CLI login and Colima in the setup wizard. If WorkBuddy is already running, select the existing SnowLuma image. Expand the container details to inspect all three dedicated volumes.
-3. Set the owner and bot QQ IDs. Use a second bot account when running both editions. Apply the separate OneBot configuration, sign in through this edition’s QR desktop and verify connectivity.
-4. Add approved groups and private contacts before enabling replies and dispatch.
-
-| macOS resource | WorkBuddy default | Doubao default |
+| | [WorkBuddy](https://github.com/DrivingGodJ/workbuddy-qq-agent-gateway/blob/main/README.en.md) | **Doubao** |
 | --- | --- | --- |
-| Container | `snowluma` | `snowluma-doubao` |
-| Bridge data `/app/data` | `snowluma-data` | `snowluma-doubao-data` |
-| QQ configuration `/app/.config` | `snowluma-qq-config` | `snowluma-doubao-qq-config` |
-| QQ local data `/app/.local/share` | `snowluma-qq-data` | `snowluma-doubao-qq-data` |
-| OneBot HTTP / WebSocket | `3000 / 3001` | `13000 / 13001` |
-| Admin / QR desktop | `5099 / 6081` | `15099 / 16081` |
-| Hub / optional LAN console | `3789 / 3790` | `13789 / 13790` |
+| Connection | CodeBuddy CLI and Agent SDK | Official Doubao CLI over ACP |
+| Execution | Read-only, workspace write or full access | Always Allow, without tool approval prompts |
+| Deleted chat | Reuse the session ID on supported CLIs | Start a new session in the same workspace on the next request |
 
-Both editions share the `snowluma` VM. Closing the window leaves the app in the menu bar. ⌘Q stops this gateway and its QQ container. While the other edition runs, the keep-running switch turns on temporarily. Turn it off to review affected services and confirm shutdown on quit. By default, the last gateway stops the idle VM. A manual keep-running preference persists.
+Choose Doubao to follow your account’s model and reasoning settings. After recreating a session, the gateway reloads its persona and extensions and continues processing queued messages. Neither edition can restore deleted chat history.
 
-## Installation and removal
+## Install and connect
 
-The Windows installer is unsigned. Verify its checksum, run the `.exe` and follow the [Windows setup guide](docs/WINDOWS.en.md). The two editions use separate `DoubaoSnowLuma` and `WorkBuddySnowLuma` distributions. Reinstalling checks and reuses the existing Doubao instance.
+1. Download the installer from [GitHub Releases](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/releases/latest). Choose `arm64.pkg` for macOS 14+ on Apple silicon or `win-x64-setup.exe` for [Windows 10 (2004+) or 11 x64](docs/WINDOWS.en.md). To upgrade, quit the old version and install over it.
+2. Open **Doubao QQ Gateway**. Follow the six-step wizard to set up dependencies, sign in to the Doubao CLI, and configure SnowLuma and OneBot. Enter the owner and bot QQ IDs, then scan the QR code with a separate bot account.
+3. Verify the connection and add trusted groups or contacts. Review the QQ file transfer scope before enabling replies and global dispatch.
 
-On either platform, remove only the app or select QQ containers, volumes and images separately. The wizard reports other detected users of shared resources. VM removal is blocked if the other edition or its data is detected. Removing system WSL can disable other Windows applications. Both options start unchecked.
+> **Review access before connecting**. Doubao runs in native `always_allow` mode. QQ transfer settings govern files sent or saved through the gateway. They cannot restrict local commands. AI can misinterpret owner approval. Third-party MCP servers run with their own permissions. Use trusted chats and extensions only. [Security notes in Chinese](SECURITY.md)
 
-## Features
+Check the download against `SHA256SUMS.txt` on the release page. The Mac app uses an ad hoc signature. The Mac installer is unsigned and unnotarized. The Windows installer is unsigned.
 
-- **Sessions** — Group, private and linked conversations support queued messages, interruptions, cancellation and retries. Model and reasoning settings follow the signed-in account by default. The gateway sends the persona and rules on the first turn and refreshes them when they change or history is missing. It has no controls for context compression or usage statistics.
-- **QQ tools** — Images, stickers, files, voice transcripts, group management, subscriptions and Qzone tasks. Availability depends on bridge support, account capabilities and conversation permissions.
-- **Extensions** — Ask the agent in group or private chats to install, update and assign gateway Skills and MCP servers. It judges OWNER authorization across turns. The CLI can also discover built-in, user and project extensions. Disabling a gateway copy affects only that copy.
-- **Execution and workspaces** — Doubao uses Always Allow so QQ never waits for approval. The gateway checks the working directory when creating or loading a session. The agent can read other workspaces as needed. QQ transfer settings govern files sent or saved by the gateway. They cannot restrict shell commands or third-party tools. Only connect trusted chats.
-- **Recovery** — If you delete a conversation in Doubao, the next request creates a replacement in the same workspace, reloads the persona and extensions, and processes queued messages. Deleted Doubao history cannot be restored. File contents require a backup.
+## Try it in QQ
 
-The Mac app stores session data under `~/Library/Application Support/DoubaoQQGateway/runtime`. It leaves the Doubao desktop workspace preference unchanged. The CLI may also create its own session folders.
+- **Follow a group discussion.** Once the group settles on a new time and place, ask for an updated event announcement ready to post. Each group and direct message has its own context by default.
+- **Work with voice, images and files.** The gateway tries QQ transcription first and falls back to local recognition. It can read merged forwards, exchange images and files, and send native QQ stickers.
+- **Route notices.** Add a class group as a read-only source. Batch updates over a collection window, deliver them to subscribed groups or contacts, and check each delivery in the panel.
+- **Customize replies and tools.** Import a [persona](docs/PERSONA_GUIDE.md) (Chinese), organize stickers, and assign [Skills and MCP servers](docs/GUIDE.en.md#extensions) per chat. Changes take effect on the next turn. Calendar, reminders, smart home and Qzone features depend on local setup and bridge support.
 
-## Build and verify
+<details>
+<summary>View live replies on your phone · Expand the LAN panel preview</summary>
 
-Use an Apple Silicon Mac with the Swift toolchain and Node.js 22 or later. The wizard can install `@bytedance/doubao-cli`. This build was tested with version `2.42.1`.
+Enable the LAN panel in the desktop app and set a password. On the same network, open the displayed address on your phone. To preview the read-only demo on your computer, run `npm run demo` from the repository and visit `http://127.0.0.1:13790/client.html`. The demo uses sample data and requires no QQ sign-in.
 
-```sh
-npm ci
-npm test
-npm run audit:public
-zsh modules/macos-app/Scripts/build-app.sh --dev
-zsh modules/macos-app/Scripts/build-pkg.sh
-```
+<p align="center"><a href="docs/screenshots/phone-panel.png"><img src="docs/screenshots/phone-panel.png" width="275" alt="Mobile Doubao panel with incoming messages and a live reply"></a></p>
 
-`npm run demo` starts a read-only demo at `http://127.0.0.1:13790/client.html`. If the LAN console is already running, use `DEMO_PORT=13792 npm run demo`.
+</details>
 
-`node scripts/verify-doubao.mjs --live-cli` sends synthetic messages through the signed-in Doubao account. It uses a temporary directory and a loopback OneBot double to test deduplication, delivery, removal, re-adding and rebinding. It sends no real QQ messages and operates no devices. Two live QQ logins still require verification on the destination Mac. The [Windows build workflow](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml) produces an installer and checksum. Validate desktop sign-in and WSL containers on a Windows machine.
+## Running both editions
 
-[Persona](docs/PERSONA_GUIDE.md) · [Home automation](docs/HOME_ASSISTANT.md) · [Local configuration](docs/LOCAL_CUSTOMIZATION.md) · [Voice licenses](docs/voice-licenses/NOTICE.txt) · [Template credits](persona/QQ-BRIDGE-NOTICE.txt)
+Install either app on its own or run both on one computer with **two separate QQ bot accounts**. The Mac apps share a Colima VM and keep separate containers and volumes. Windows uses a dedicated WSL 2 distribution for each app.
+
+Closing the window hides the app. Quitting from the menu bar or tray stops its container and, by default, the idle engine. If another service needs the same engine, the keep-running switch turns on temporarily. Turn it off to review the impact before quitting. The uninstaller removes only the app by default. You can select additional data to remove.
+
+## Documentation and support
+
+| Topic | Resources |
+| --- | --- |
+| Setup | [User guide](docs/GUIDE.en.md) · [macOS (Chinese)](docs/MACOS_VM_DEPLOYMENT.md) · [Windows](docs/WINDOWS.en.md) |
+| Customization (Chinese) | [Persona format](docs/PERSONA_GUIDE.md) · [Local settings](docs/LOCAL_CUSTOMIZATION.md) · [Home Assistant](docs/HOME_ASSISTANT.md) |
+| Development | [Session recovery (Chinese)](docs/readme-reference.zh-CN.md) · [Port map](docs/GUIDE.en.md#running-both-editions-on-a-mac) · [Build from source](docs/GUIDE.en.md#build-and-verify) · [Windows tests (Chinese)](docs/WINDOWS_HANDOFF.zh-CN.md) |
+| Feedback | [Report an issue](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/issues) · [Security (Chinese)](SECURITY.md) |
+
+This edition builds on [WorkBuddy QQ Gateway 0.4.3](https://github.com/DrivingGodJ/workbuddy-qq-agent-gateway/tree/v0.4.3) and is maintained independently. Third-party services and assets have their own terms. See [persona credits](persona/QQ-BRIDGE-NOTICE.txt) and [offline voice licenses](docs/voice-licenses/NOTICE.txt).

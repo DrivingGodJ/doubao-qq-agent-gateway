@@ -53,4 +53,34 @@ The gateway manages imported copies, enablement, conversation scopes and approva
 
 The gateway passes assigned MCP servers through ACP and denies approval requests from unassigned servers when the CLI asks. Third-party processes, built-in extensions and automatic discovery can still affect the environment. These workspace and approval controls provide no OS-level isolation.
 
+## Running both editions on a Mac
+
+Select the existing SnowLuma image, expand the container details to check the table, and sign in with a separate bot account. The apps share a Colima VM. Closing a window hides the app. Use ⌘Q to quit. See [setup and removal on macOS](MACOS_VM_DEPLOYMENT.md) (Chinese).
+
+| macOS resource | WorkBuddy default | Doubao default |
+| --- | --- | --- |
+| Container | `snowluma` | `snowluma-doubao` |
+| Bridge data `/app/data` | `snowluma-data` | `snowluma-doubao-data` |
+| QQ configuration `/app/.config` | `snowluma-qq-config` | `snowluma-doubao-qq-config` |
+| QQ local data `/app/.local/share` | `snowluma-qq-data` | `snowluma-doubao-qq-data` |
+| OneBot HTTP / WebSocket | `3000 / 3001` | `13000 / 13001` |
+| Admin / QR desktop | `5099 / 6081` | `15099 / 16081` |
+| Hub / optional LAN console | `3789 / 3790` | `13789 / 13790` |
+
+## Build and verify
+
+Use an Apple Silicon Mac with the Swift toolchain and Node.js 22 or later. The wizard can install `@bytedance/doubao-cli`. This build was tested with version `2.42.1`.
+
+```sh
+npm ci
+npm test
+npm run audit:public
+zsh modules/macos-app/Scripts/build-app.sh --dev
+zsh modules/macos-app/Scripts/build-pkg.sh
+```
+
+`npm run demo` starts a read-only demo at `http://127.0.0.1:13790/client.html`. If the LAN console is already running, use `DEMO_PORT=13792 npm run demo`.
+
+`node scripts/verify-doubao.mjs --live-cli` sends synthetic messages through the signed-in Doubao account. It uses a temporary directory and a loopback OneBot double to test deduplication, delivery, removal, re-adding and rebinding. It sends no real QQ messages and operates no devices. Two live QQ logins still require verification on the destination Mac. The [Windows build workflow](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml) produces an installer and checksum. Validate desktop sign-in and WSL containers on a Windows machine.
+
 [Local configuration](LOCAL_CUSTOMIZATION.md) · [Deployment](DEPLOYMENT.md) · [Security](../SECURITY.md)

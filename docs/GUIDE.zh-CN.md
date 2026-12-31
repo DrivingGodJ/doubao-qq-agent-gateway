@@ -53,4 +53,34 @@ AI 用 `list_extensions` 核对来源和分配，用 `manage_extensions` 管理�
 
 网关通过 ACP 传入本轮分配的 MCP，并拒绝 CLI 明确请求批准的未分配服务。第三方进程、CLI 内置扩展和自动发现机制仍可能影响运行环境。目录归属和权限提示不提供系统级隔离。
 
+## 在同一台 Mac 上双开
+
+在向导里选择已有的 SnowLuma 镜像，展开「独立容器」核对下表，再使用另一个机器人 QQ 登录。两版共用 Colima 虚拟机。关闭窗口只会收起应用，按 ⌘Q 才会退出。详见[双开与卸载](MACOS_VM_DEPLOYMENT.md)。
+
+| macOS 资源 | WorkBuddy 版默认值 | 豆包版默认值 |
+| --- | --- | --- |
+| 容器 | `snowluma` | `snowluma-doubao` |
+| 桥数据 `/app/data` | `snowluma-data` | `snowluma-doubao-data` |
+| QQ 配置 `/app/.config` | `snowluma-qq-config` | `snowluma-doubao-qq-config` |
+| QQ 本地数据 `/app/.local/share` | `snowluma-qq-data` | `snowluma-doubao-qq-data` |
+| OneBot HTTP / WebSocket | `3000 / 3001` | `13000 / 13001` |
+| 管理页 / 扫码桌面 | `5099 / 6081` | `15099 / 16081` |
+| 网关 / 可选局域网面板 | `3789 / 3790` | `13789 / 13790` |
+
+## 从源码构建与验证
+
+使用 Apple Silicon Mac、Swift 工具链和 Node.js 22 或更高版本。安装向导支持准备 `@bytedance/doubao-cli`，本次验证版本为 `2.42.1`。
+
+```sh
+npm ci
+npm test
+npm run audit:public
+zsh modules/macos-app/Scripts/build-app.sh --dev
+zsh modules/macos-app/Scripts/build-pkg.sh
+```
+
+`npm run demo` 启动只读演示，默认地址为 `http://127.0.0.1:13790/client.html`。本机已有局域网面板时可用 `DEMO_PORT=13792 npm run demo`。
+
+`node scripts/verify-doubao.mjs --live-cli` 会向已登录的豆包账号提交合成消息，使用临时目录和回环模拟 OneBot，验证去重、回包、移除、再添加与另建会话。测试不发送真实 QQ 消息，不控制设备。真实双账号登录仍需在目标机器验收。[Windows 构建记录](https://github.com/DrivingGodJ/doubao-qq-agent-gateway/actions/workflows/build-windows-installer.yml)提供安装包和校验值。桌面登录与 WSL 容器仍需实机验收。
+
 [本地定制](LOCAL_CUSTOMIZATION.md) · [部署说明](DEPLOYMENT.md) · [安全说明](../SECURITY.md)

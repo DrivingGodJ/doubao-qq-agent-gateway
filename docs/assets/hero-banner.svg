@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="246" viewBox="0 0 1200 246" role="img" aria-labelledby="name description">
+  <title id="name">Doubao QQ Gateway</title>
+  <desc id="description">A conversation travels from QQ to Doubao CLI and back.</desc>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1200" y2="246" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#06222c"/><stop offset=".72" stop-color="#0c3d45"/><stop offset="1" stop-color="#06222c"/>
+    </linearGradient>
+    <linearGradient id="letters" x1="57" y1="90" x2="502" y2="190" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white"/><stop offset=".52" stop-color="#f0f8ff"/><stop offset="1" stop-color="#6df3da"/>
+    </linearGradient>
+    <linearGradient id="route" x1="706" y1="80" x2="1028" y2="170" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6df3da"/><stop offset=".55" stop-color="#19cdb0"/><stop offset="1" stop-color="#acd7ff"/>
+    </linearGradient>
+    <linearGradient id="chat" x2=".7" y2="1">
+      <stop stop-color="#6df3da"/><stop offset="1" stop-color="#19cdb0"/>
+    </linearGradient>
+    <linearGradient id="terminal" x2=".45" y2="1">
+      <stop stop-color="#294565"/><stop offset="1" stop-color="#0d1b36"/>
+    </linearGradient>
+    <radialGradient id="mist"><stop stop-color="#03a888" stop-opacity=".56"/><stop offset="1" stop-color="#03a888" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.2" fill="#6df3da" opacity=".22"/></pattern>
+    <clipPath id="bounds"><rect x="1" y="1" width="1198" height="244" rx="28"/></clipPath>
+    <path id="out" d="M743 100h57c57 0 61-53 126-53h57q45 0 45 42v12" pathLength="100"/>
+    <path id="back" d="M984 141h-53c-63 0-62 54-132 54h-53q-51 0-51-50" pathLength="100"/>
+  </defs>
+  <style>
+    text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+    .mono{font-family:ui-monospace,SFMono-Regular,'Cascadia Code',Consolas,monospace}
+    .packet{stroke-dasharray:9 91;animation:send 4s linear infinite}
+    .reply{animation-delay:-2s}
+    .cursor{animation:blink 2s ease-in-out infinite}
+    .spark{animation:twinkle 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    @keyframes send{to{stroke-dashoffset:-100}}
+    @keyframes blink{0%,38%,100%{opacity:1}55%,75%{opacity:.38}}
+    @keyframes twinkle{0%,100%{transform:scale(.78);opacity:.45}50%{transform:scale(1);opacity:1}}
+    @media (prefers-reduced-motion:reduce){.packet,.cursor,.spark{animation:none}}
+  </style>
+  <g clip-path="url(#bounds)">
+    <rect width="1200" height="246" fill="url(#base)"/>
+    <ellipse cx="827" cy="214" rx="475" ry="306" fill="url(#mist)"/>
+    <rect x="552" y="0" width="650" height="246" fill="url(#dots)"/>
+    <g fill="none" stroke="#6df3da" stroke-opacity=".15" stroke-width="1.3">
+      <path d="M357 285C683 236 580-59 1026-37S1393 348 986 317"/>
+      <path d="M411 292C698 245 604-46 1015-19S1351 326 963 296"/>
+      <path d="M487 306C734 242 637-22 1011-2S1322 289 947 282"/>
+      <path d="M587 299C787 239 673 5 1018 17S1261 272 936 263"/>
+    </g>
+    <g fill="none" stroke="url(#route)" stroke-linecap="round">
+      <g stroke-width="2.5" opacity=".64"><use href="#out"/><use href="#back"/></g>
+      <g stroke-width="6" stroke="white"><use href="#out" class="packet"/><use href="#back" class="packet reply"/></g>
+    </g>
+    <g transform="translate(695 100) rotate(-8)">
+      <rect x="-53" y="-42" width="114" height="96" rx="30" fill="#030b20" opacity=".3"/>
+      <path d="M-30-50h60q30 0 30 30v29q0 30-30 30H4l-32 21v-21h-2q-30 0-30-30v-29q0-30 30-30Z" fill="url(#chat)" stroke="#6df3da" stroke-width="2"/>
+      <g fill="#06222c"><circle cx="-23" cy="-5" r="6"/><circle cy="-5" r="6"/><circle cx="23" cy="-5" r="6"/></g>
+    </g>
+    <g transform="translate(1028 143) rotate(8)">
+      <rect x="-55" y="-43" width="128" height="105" rx="24" fill="#020a18" opacity=".32"/>
+      <rect x="-63" y="-52" width="128" height="104" rx="22" fill="url(#terminal)" stroke="#acd7ff" stroke-width="2.5"/>
+      <g fill="#acd7ff"><circle cx="-44" cy="-32" r="3"/><circle cx="-33" cy="-32" r="3"/><circle cx="-22" cy="-32" r="3"/></g>
+      <path d="M-61-18H63" stroke="#acd7ff" stroke-opacity=".35" stroke-width="1.5"/>
+      <g stroke="#acd7ff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m-31-1 16 16-16 16"/><path class="cursor" d="M-2 31h30"/>
+      </g>
+    </g>
+    <g fill="#acd7ff">
+      <path class="spark" d="M861 96q0 26 26 26-26 0-26 26 0-26-26-26 26 0 26-26"/>
+      <path class="spark" d="M1101 38q0 14 14 14-14 0-14 14 0-14-14-14 14 0 14-14"/>
+      <path d="M613 147q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9"/>
+    </g>
+    <g transform="translate(61 63)">
+      <rect x="0" y="-7" width="23" height="4" rx="2" fill="#19cdb0"/>
+      <rect x="28" y="-7" width="8" height="4" rx="2" fill="#6df3da"/>
+      <text x="52" y="1" class="mono" font-size="20" font-weight="600" letter-spacing="3.1" fill="#6df3da">QQ AGENT GATEWAY</text>
+      <text x="-4" y="87" font-size="78" letter-spacing="-2.3" font-weight="750" fill="url(#letters)">Doubao</text>
+      <text y="134" font-size="23" font-weight="500" fill="#d4e4f6" letter-spacing=".5">Doubao CLI  ·  ACP<tspan dx="19" fill="#6df3da">/</tspan><tspan dx="19">macOS  +  Windows</tspan></text>
+    </g>
+  </g>
+</svg>
