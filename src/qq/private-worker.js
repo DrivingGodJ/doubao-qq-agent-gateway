@@ -594,9 +594,7 @@ export class PrivateWorker {
         }
         const removedSourceMessages = this.subscriptionStore ? await this.subscriptionStore.completeClaims(contexts) : [];
         claimsCompleted = true;
-        if (!autoSubscriptionTurn || qqToolContext.chatSendCount > 0) {
-          await this.followup.arm(userId, qqToolContext);
-        }
+        await this.followup.arm(userId, qqToolContext);
         const processed = await this.store.completeLiveConversation(userId, {
           turnId: result.turnId, trigger: work.trigger,
           bootstrapComplete: true, bootstrapRevision: THREAD_INSTRUCTIONS_REVISION,

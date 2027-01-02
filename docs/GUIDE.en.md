@@ -12,6 +12,12 @@ Add approved groups and private contacts in the sidebar. Choose a model, reasoni
 
 Linking a private chat to a group shares its session and directory. Private messages can affect future group replies. Unlinking the chat leaves prior content in the group session. Only link mutually trusted channels.
 
+## Two-minute follow-up
+
+Once a group or private chat is active, each new message in that chat resets the timer. If someone speaks 110 seconds later, the gateway waits another 120 seconds from that message, even without a new @mention or a reply from the model. A reply sent by the bot also resets the timer. Duplicate delivery receipts do not.
+
+After two quiet minutes, normal triggers apply again. Waiting uses no model calls. New messages can keep a busy group active and increase model usage. Stop the conversation or disable replies to end the wait early.
+
 ## QQ voice transcription
 
 In managed groups and private chats, the gateway first uses a transcript supplied with the message. If none is available, it calls `fetch_ptt_text` on the QQ bridge with the original message ID. On an error, timeout or empty result, it locally transcribes cached QQ SILK recordings, often named `.amr`. Regular audio uploads remain file attachments.

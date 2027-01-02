@@ -667,9 +667,7 @@ export class GroupWorker {
       const removedSourceMessages = this.subscriptionStore
         ? await this.subscriptionStore.completeClaims(subscriptionContexts) : [];
       claimsCompleted = true;
-      if (!autoSubscriptionTurn || qqToolContext.chatSendCount > 0) {
-        await this.followup.arm(groupId, qqToolContext);
-      }
+      await this.followup.arm(groupId, qqToolContext);
       const processed = await this.store.completeLiveConversation(groupId, {
         turnId: result.turnId, trigger: work.trigger,
         bootstrapComplete: true, bootstrapRevision: THREAD_INSTRUCTIONS_REVISION,
