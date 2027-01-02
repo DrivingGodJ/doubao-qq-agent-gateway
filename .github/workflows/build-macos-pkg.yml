@@ -6,7 +6,7 @@ on:
       version:
         description: Release version (without leading v)
         required: false
-        default: "0.4.4"
+        default: "0.4.5"
         type: string
       workbuddy_commit:
         description: Optional full SHA of the public WorkBuddy gateway for a dual-install test
